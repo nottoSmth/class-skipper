@@ -124,17 +124,16 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
     fetchSubjectsAndCalendar();
   }, [roomId]);
 
-  // Today reference
-  const today = useMemo(() => {
-    const d = new Date();
-    d.setHours(23, 59, 59, 999);
-    return d;
+  // Today reference — set after mount so server and first client render match
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    setToday(new Date());
   }, []);
 
   const todayKey = useMemo(() => {
-    const d = new Date();
-    return formatDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  }, []);
+    if (!today) return "";
+    return formatDateKey(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  }, [today]);
 
   // Automatic calculation strictly from scheduled sessions and attendance records
   // "ส่วนจำนวนวันที่ลาได้ให้เช็คจากวันที่เข้าเท่านั้นโดยแก้เองเหมือนในรูปไม่ได้"
@@ -217,19 +216,29 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
   }, [subjects, attendanceMap, dayOffMap, todayKey, semesterStart, semesterEnd]);
 
   const todayFormatted = useMemo(() => {
-    const d = new Date();
-    return d.toLocaleDateString("th-TH", {
+    if (!today) return "";
+    return today.toLocaleDateString("th-TH", {
       year: "numeric",
       month: "long",
       day: "numeric",
       weekday: "long",
     });
-  }, []);
+  }, [today]);
+
+  // Most at-risk subject: lowest remainingQuota, tie-break by higher percentageUsed
+  const mostAtRisk = useMemo(() => {
+    if (calculations.length === 0) return null;
+    return calculations.reduce((worst, cur) => {
+      if (cur.remainingQuota < worst.remainingQuota) return cur;
+      if (cur.remainingQuota === worst.remainingQuota && cur.percentageUsed > worst.percentageUsed) return cur;
+      return worst;
+    }, calculations[0]);
+  }, [calculations]);
 
   if (loading) {
     return (
-      <div className="w-full max-w-xl p-6 bg-white/80 rounded-2xl shadow-sm border border-pink-100 flex items-center justify-center text-slate-400">
-        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-pink-500 mr-3"></div>
+      <div className="w-full max-w-xl p-6 bg-white rounded-2xl shadow-sm border border-stone-200 flex items-center justify-center text-stone-400">
+        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-pink-700 mr-3"></div>
         กำลังคำนวณข้อมูลวิชาที่ขาดจากตารางเรียน...
       </div>
     );
@@ -240,26 +249,93 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
   }
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col gap-4">
+    <div className="w-full max-w-2xl mx-auto flex flex-col gap-4">
       {/* Header Container */}
-      <div className="bg-linear-to-r from-pink-500 to-rose-400 rounded-2xl p-5 text-white shadow-md">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-xs">
+      <div className="relative overflow-hidden bg-stone-900 rounded-3xl p-5 sm:p-6 text-white shadow-lg">
+        <div className="relative flex items-center justify-between">
+          <div className="relative flex items-center gap-2.5">
+            <div className="p-2.5 bg-pink-600/25 rounded-xl border border-pink-400/30">
               <FaCalendarCheck size={20} />
             </div>
             <div>
               <h2 className="text-lg font-bold">คำนวณวิชาที่ขาดเรียน</h2>
-              <p className="text-xs text-pink-100 mt-0.5">
+              <p className="text-xs text-stone-300 mt-0.5">
                 ภาคเรียน: {formatThaiDateRange(semesterStart, semesterEnd)} • คำนวณถึงปัจจุบัน ({todayFormatted})
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 bg-white/25 rounded-full backdrop-blur-xs">
+          <span className="relative text-xs font-bold px-2.5 py-1 bg-pink-700 rounded-full border border-pink-500/40">
             ห้อง {roomId}
           </span>
         </div>
       </div>
+
+      {/* At-risk summary strip — the bold moment */}
+      {mostAtRisk && (
+        <div
+          className={`animate-fadeRise rounded-2xl p-5 flex items-center gap-4 border ${
+            mostAtRisk.remainingQuota < 0
+              ? "bg-rose-50 border-rose-200"
+              : mostAtRisk.maxAbsence === 0
+              ? "bg-amber-50 border-amber-200"
+              : mostAtRisk.remainingQuota === 0
+              ? "bg-amber-50 border-amber-200"
+              : mostAtRisk.maxAbsence > 0 && mostAtRisk.remainingQuota <= Math.ceil(mostAtRisk.maxAbsence * 0.25)
+              ? "bg-orange-50 border-orange-200"
+              : "bg-emerald-50 border-emerald-200"
+          }`}
+        >
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold uppercase tracking-widest text-stone-400 mb-1">
+              วิชาที่เสี่ยงที่สุด
+            </p>
+            <p className="font-bold text-stone-900 text-base truncate">
+              {mostAtRisk.subject.subject}
+            </p>
+            <p className="text-xs text-stone-500 mt-0.5">
+              {mostAtRisk.subject.id} · โดย {mostAtRisk.subject.teacher}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <div
+              className={`font-display text-4xl sm:text-5xl font-extrabold tracking-tight ${
+                mostAtRisk.remainingQuota < 0
+                  ? "text-rose-600"
+                  : mostAtRisk.maxAbsence === 0 || mostAtRisk.remainingQuota === 0
+                  ? "text-amber-600"
+                  : mostAtRisk.maxAbsence > 0 && mostAtRisk.remainingQuota <= Math.ceil(mostAtRisk.maxAbsence * 0.25)
+                  ? "text-orange-600"
+                  : "text-emerald-600"
+              }`}
+            >
+              {mostAtRisk.remainingQuota < 0
+                ? "เกิน"
+                : mostAtRisk.maxAbsence === 0
+                ? "0"
+                : Math.max(0, mostAtRisk.remainingQuota)}
+            </div>
+            <p
+              className={`text-xs font-semibold mt-0.5 ${
+                mostAtRisk.remainingQuota < 0
+                  ? "text-rose-600"
+                  : mostAtRisk.maxAbsence === 0 || mostAtRisk.remainingQuota === 0
+                  ? "text-amber-600"
+                  : mostAtRisk.maxAbsence > 0 && mostAtRisk.remainingQuota <= Math.ceil(mostAtRisk.maxAbsence * 0.25)
+                  ? "text-orange-600"
+                  : "text-emerald-600"
+              }`}
+            >
+              {mostAtRisk.remainingQuota < 0
+                ? "เกินโควตาแล้ว"
+                : mostAtRisk.maxAbsence === 0
+                ? "ห้ามขาด"
+                : mostAtRisk.remainingQuota === 0
+                ? "ครบโควตาแล้ว"
+                : `ขาดได้อีก ${mostAtRisk.remainingQuota} ครั้ง`}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Subject Cards */}
       <div className="flex flex-col gap-3">
@@ -290,7 +366,7 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
             return (
               <div
                 key={subject.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col gap-3.5 relative overflow-hidden"
+                className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs hover:shadow-md transition-all flex flex-col gap-3.5 relative overflow-hidden"
               >
                 {/* Status indicator bar on left */}
                 <div
@@ -301,15 +377,15 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
                 <div className="flex items-start justify-between gap-2 pl-1">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-slate-800 text-base">
+                      <span className="font-display font-bold text-stone-900 text-base">
                         {subject.subject}
                       </span>
-                      <span className="text-xs font-mono font-medium px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md">
+                      <span className="text-xs font-mono font-medium px-2 py-0.5 bg-stone-100 text-stone-600 rounded-md border border-stone-200">
                         {subject.id}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
-                      <FaUserTie className="text-pink-400" size={11} />
+                    <div className="text-xs text-stone-500 flex items-center gap-1.5 mt-1">
+                      <FaUserTie className="text-pink-600" size={11} />
                       <span>โดย {subject.teacher}</span>
                     </div>
                   </div>
@@ -318,16 +394,16 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
                 {/* EXACT SPECIFICATION REQUIREMENT DISPLAY:
                     "วิชาจีบสาว จส676767 โดยครูพี่ปูน ขาด 2/4 จากทั้งหมด 67ชั่วโมงเรียน"
                     "(เลขแรกคือเลขที่ขาด เลขสองคือขาดได้ทั้งหมด) ตอนคำนวนวันขาด ให้คำนวนถึง ปัจจุบัน" */}
-                <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100 flex flex-col gap-1.5">
-                  <div className="text-sm font-semibold text-slate-700 leading-snug">
-                    <span className="text-slate-900 font-bold">{subject.subject}</span>{" "}
-                    <span className="font-mono text-slate-600">{subject.id}</span>{" "}
+                <div className="bg-stone-50 rounded-xl p-3.5 border border-stone-200/70 flex flex-col gap-1.5">
+                  <div className="text-sm font-semibold text-stone-700 leading-snug">
+                    <span className="text-stone-900 font-bold">{subject.subject}</span>{" "}
+                    <span className="font-mono text-stone-600">{subject.id}</span>{" "}
                     <span>โดย {subject.teacher}</span>{" "}
                     <span className="inline-block mt-1 sm:mt-0 font-bold text-pink-600">
                       ขาด {totalMissed}/{maxAbsence} จากทั้งหมด {totalHours}ชั่วโมงเรียน
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-stone-400">
                     *(เลขแรกคือเลขที่ขาด เลขสองคือขาดได้ทั้งหมด) คำนวณอัตโนมัติจากวันเข้าเรียนถึงปัจจุบัน
                   </div>
                 </div>
@@ -347,11 +423,11 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
                     <div className="font-extrabold text-blue-700 text-sm mt-0.5">{totalHours} คาบ</div>
                   </div>
                   <div className={`rounded-xl p-2 border ${
-                    remainingQuota <= 0 ? "bg-red-50 border-red-200" : "bg-slate-50 border-slate-200"
+                    remainingQuota <= 0 ? "bg-rose-50 border-rose-200" : "bg-stone-50 border-stone-200"
                   }`}>
-                    <div className="text-[10px] text-slate-500 font-medium">ยังลาได้อีก</div>
+                    <div className="text-[10px] text-stone-500 font-medium">ยังลาได้อีก</div>
                     <div className={`font-extrabold text-sm mt-0.5 ${
-                      remainingQuota <= 0 ? "text-red-600" : "text-slate-800"
+                      remainingQuota <= 0 ? "text-rose-600" : "text-stone-800"
                     }`}>
                       {remainingQuota > 0 ? remainingQuota : 0} คาบ
                     </div>
@@ -361,9 +437,9 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
                 {/* Progress Bar & Status Badge */}
                 <div className="flex flex-col gap-1.5 pt-1">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-500 font-medium">
+                    <span className="text-stone-500 font-medium">
                       ใช้โควตาขาดเรียนไปแล้ว:{" "}
-                      <span className="font-semibold text-slate-700">
+                      <span className="font-semibold text-stone-700">
                         {percentageUsed}%
                       </span>
                     </span>
@@ -393,7 +469,7 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
                   </div>
 
                   {/* Progress track */}
-                  <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                  <div className="w-full bg-stone-200 rounded-full h-2.5 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${percentageUsed}%` }}

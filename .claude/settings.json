@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -)",
+      "Bash(node \"C:/Users/pisit/AppData/Local/Temp/restyle_calendar.js\")"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\pisit\\AppData\\Local\\Temp"
+    ]
+  }
+}

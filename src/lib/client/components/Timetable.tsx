@@ -71,8 +71,8 @@ interface TimetableProps {
   calendarEndKey?: string;
 }
 
-function getDefaultWeekDays(): WeekDayInfo[] {
-  const d = new Date();
+function getDefaultWeekDays(referenceDate: Date): WeekDayInfo[] {
+  const d = referenceDate;
   const dow = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
   const diffToMonday = dow === 0 ? -6 : 1 - dow;
   const monday = new Date(d);
@@ -134,15 +134,23 @@ export default function Timetable({
     fetchCalendarProps();
   }, [calendarStartKey, calendarEndKey]);
 
+  // Today reference — set after mount so server and first client render match
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    setToday(new Date());
+  }, []);
+
   // Active days for this week (default to current week if none provided)
   const activeWeekDays = useMemo(() => {
-    return weekDays && weekDays.length === 5 ? weekDays : getDefaultWeekDays();
-  }, [weekDays]);
+    if (weekDays && weekDays.length === 5) return weekDays;
+    if (!today) return [];
+    return getDefaultWeekDays(today);
+  }, [weekDays, today]);
 
   const todayKey = useMemo(() => {
-    const today = new Date();
+    if (!today) return "";
     return formatDateKey(today.getFullYear(), today.getMonth() + 1, today.getDate());
-  }, []);
+  }, [today]);
 
   // Subscribe to shared attendance state
   useEffect(() => {

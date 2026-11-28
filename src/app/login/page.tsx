@@ -19,7 +19,6 @@ export default function AuthPage() {
   const { setIsFirebaseReady } = useFirebaseContext();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -59,99 +58,78 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center justify-center px-4">
+    <div className="min-h-screen bg-[#f7f5f2]">
       <Header />
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <h1 className="text-4xl font-bold text-gray-900 tracking-tight">
-          เข้าสู่ระบบ
-        </h1>
-        <p className="mt-2 text-md text-gray-400">ระบบช่วยหาวันโดดเรียน</p>
-        <p className="text-md text-pink-400 font-medium">
-          โรงเรียนเตรียมอุดมศึกษา
-        </p>
-      </div>
+      <main className="flex min-h-screen items-center justify-center px-4 pb-8 pt-24 sm:px-6">
+        <section className="w-full max-w-md border border-stone-200 bg-white px-6 py-8 shadow-sm sm:px-9 sm:py-9">
+          <div className="mb-7 border-b border-stone-200 pb-6 text-left">
+            <p className="mb-3 text-xs font-semibold tracking-wide text-pink-700">
+              โรงเรียนเตรียมอุดมศึกษา
+            </p>
+            <h1 className="font-display text-3xl font-bold text-slate-900">
+              เข้าสู่ระบบ
+            </h1>
+            <p className="mt-2 text-sm text-slate-500">ระบบช่วยหาวันโดดเรียน</p>
+          </div>
 
-      {/* Form */}
-      <form
-        onSubmit={handleLogin}
-        className="w-full max-w-sm space-y-4"
-        noValidate
-      >
-        {/* Username */}
-        <div className="relative">
-          <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 text-sm" />
-          <input
-            type="text"
-            placeholder="ชื่อผู้ใช้"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            autoFocus
-            className="w-full pl-10 pr-4 py-3.5 rounded-xl border-2 border-gray-200 focus:border-pink-300 focus:outline-none transition-colors text-gray-900 placeholder:text-gray-300 bg-white"
-          />
-        </div>
+          <form onSubmit={handleLogin} className="space-y-5" noValidate>
+            <div className="space-y-2">
+              <label htmlFor="username" className="block text-sm font-medium text-slate-700">
+                ชื่อผู้ใช้
+              </label>
+              <div className="relative">
+                <FaUser className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
+                <input
+                  id="username"
+                  type="text"
+                  placeholder="กรอกชื่อผู้ใช้"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  autoFocus
+                  className="w-full border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-slate-900 placeholder:text-slate-400 transition-colors focus:border-pink-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pink-100"
+                />
+              </div>
+            </div>
 
-        {/* Password */}
-        <div className="relative">
-          <FaLock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 text-sm" />
-          <input
-            type={showPassword ? "text" : "password"}
-            placeholder="รหัสผ่าน"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="w-full pl-10 pr-12 py-3.5 rounded-xl border-2 border-gray-200 focus:border-pink-300 focus:outline-none transition-colors text-gray-900 placeholder:text-gray-300 bg-slate-50"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500 transition-colors"
-            aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-          >
-            {showPassword ? <FaEyeSlash /> : <FaEye />}
-          </button>
-        </div>
+            <div className="space-y-2">
+              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+                รหัสผ่าน
+              </label>
+              <div className="relative">
+                <FaLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="กรอกรหัสผ่าน"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="w-full border border-slate-300 bg-slate-50 py-3 pl-10 pr-12 text-slate-900 placeholder:text-slate-400 transition-colors focus:border-pink-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pink-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-slate-800"
+                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </button>
+              </div>
+            </div>
 
-        {/* Remember + Forgot */}
-        {/* <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="w-4 h-4 rounded border-gray-300 accent-pink-400 cursor-pointer"
-            />
-            <span className="text-sm text-gray-500">จดจำฉันไว้ในระบบ</span>
-          </label>
-          <a
-            href="#"
-            className="text-sm text-pink-400 hover:text-pink-600 font-medium transition-colors"
-          >
-            ลืมรหัสผ่าน
-          </a>
-        </div> */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 bg-pink-700 py-3 text-base font-semibold text-white transition-colors hover:bg-pink-800 disabled:cursor-not-allowed disabled:bg-pink-300"
+            >
+              {loading ? <FaSpinner className="animate-spin" /> : <FaSignInAlt />}
+              {loading ? "กำลังเข้าสู่ระบบ..." : "ล็อกอิน"}
+            </button>
+          </form>
+        </section>
+      </main>
 
-        {/* Submit */}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-pink-400 hover:bg-pink-500 disabled:bg-pink-200 disabled:cursor-not-allowed text-white font-semibold text-base transition-all active:scale-95"
-        >
-          {loading ? <FaSpinner className="animate-spin" /> : <FaSignInAlt />}
-          {loading ? "กำลังเข้าสู่ระบบ..." : "ล็อกอิน"}
-        </button>
-
-        {/* Create account */}
-        {/* <p className="text-center text-sm text-gray-400">
-          <a
-            href="#"
-            className="hover:text-pink-500 hover:underline transition-colors"
-          >
-            สร้างบัญชีใหม่
-          </a>
-        </p> */}
-      </form>
     </div>
   );
 }

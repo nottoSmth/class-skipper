@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Sans_Thai, IBM_Plex_Sans_Thai_Looped } from "next/font/google";
 import "./globals.css";
 import FirebaseTokenFetcher from "@/lib/client/client.firebaseTokenFetcher";
 
 import { FirebaseContextProvider } from "@/lib/client/context/firebaseContext";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const plexThai = IBM_Plex_Sans_Thai({
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-thai",
+  subsets: ["latin", "thai"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const plexThaiLooped = IBM_Plex_Sans_Thai_Looped({
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-thai-looped",
+  subsets: ["latin", "thai"],
 });
 
 export const metadata: Metadata = {
-  title: "App Name WOW",
-  description: "Amazing",
+  title: "SixSeven — ติดตามการขาดเรียน",
+  description: "ติดตามการเข้าเรียน โควตาขาดเรียน และตารางเรียนห้องของคุณ ในที่เดียว",
 };
 
 export default function RootLayout({
@@ -27,8 +29,8 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="th"
+      className={`${plexThai.variable} ${plexThaiLooped.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <FirebaseContextProvider>

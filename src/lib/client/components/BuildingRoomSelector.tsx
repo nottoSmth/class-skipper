@@ -46,9 +46,10 @@ export default function RoomSelector({ value, onChange, disabled = false }: Room
   const isDisabled = mounted ? disabled : false;
 
   return (
-    <div className="w-full max-w-xl flex items-center justify-between gap-3 bg-white p-3 px-4 rounded-2xl border border-slate-200 shadow-2xs">
-      <label htmlFor="room-select" className="text-xs font-bold text-slate-600 shrink-0">
-        เลือกห้องเรียน:
+    <div className="w-full max-w-xl mx-auto flex items-center justify-between gap-3 bg-white p-3 px-4 sm:px-5 rounded-2xl border border-stone-200 shadow-xs">
+      <label htmlFor="room-select" className="text-[11px] font-bold uppercase tracking-[0.15em] text-stone-500 shrink-0 flex items-center gap-2">
+        <span className="inline-block h-1.5 w-1.5 rounded-sm bg-pink-700" />
+        ห้องเรียน
       </label>
       <div className="relative w-full flex items-center gap-2">
         <select
@@ -56,10 +57,10 @@ export default function RoomSelector({ value, onChange, disabled = false }: Room
           value={selectedRoom}
           onChange={(e) => handleChange(e.target.value)}
           disabled={isDisabled}
-          className={`w-full px-3 py-2 border rounded-xl text-slate-800 font-semibold text-sm focus:outline-hidden focus:ring-2 focus:ring-pink-400 transition ${
+          className={`w-full px-3 py-2.5 border rounded-xl text-stone-800 font-bold text-sm focus:outline-hidden focus:ring-2 focus:ring-pink-300 focus:border-pink-400 transition ${
             isDisabled
-              ? "bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed opacity-70"
-              : "bg-slate-50 border-slate-200 focus:bg-white"
+              ? "bg-stone-100 border-stone-200 text-stone-500 cursor-not-allowed opacity-70"
+              : "bg-stone-50 border-stone-200 focus:bg-white"
           }`}
         >
           {allRooms.map((r) => (
@@ -69,7 +70,7 @@ export default function RoomSelector({ value, onChange, disabled = false }: Room
           ))}
         </select>
         {isDisabled && (
-          <span title="ห้องถูกกำหนดโดยบัญชีของคุณ" className="shrink-0 text-slate-400">
+          <span title="ห้องถูกกำหนดโดยบัญชีของคุณ" className="shrink-0 text-amber-600">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
               <path fillRule="evenodd" d="M12 1a5 5 0 00-5 5v2H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V10a2 2 0 00-2-2h-1V6a5 5 0 00-5-5zm3 7V6a3 3 0 10-6 0v2h6zm-3 4a1 1 0 011 1v3a1 1 0 11-2 0v-3a1 1 0 011-1z" clipRule="evenodd" />
             </svg>

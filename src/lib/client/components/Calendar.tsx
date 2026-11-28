@@ -80,14 +80,18 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
   const monthRefs = useRef<(HTMLDivElement | null)[]>([]);
   const hasAutoScrolled = useRef(false);
 
-  // Today reference
-  const today = useMemo(() => new Date(), []);
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth() + 1;
-  const currentDayNum = today.getDate();
+  // Today reference — set after mount so server and first client render match
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    setToday(new Date());
+  }, []);
+  const currentYear = today?.getFullYear() ?? 0;
+  const currentMonth = today ? today.getMonth() + 1 : 0;
+  const currentDayNum = today?.getDate() ?? 0;
   const todayKey = useMemo(() => {
+    if (!today) return "";
     return formatDateKey(currentYear, currentMonth, currentDayNum);
-  }, [currentYear, currentMonth, currentDayNum]);
+  }, [today, currentYear, currentMonth, currentDayNum]);
 
   // 1. Lock body scroll when modal is open
   useEffect(() => {
@@ -188,6 +192,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
 
   // 5. On page reload, auto-scroll to current month
   useEffect(() => {
+    if (!today) return;
     if (allMonths.length === 0 || hasAutoScrolled.current) return;
 
     const targetIdx = allMonths.findIndex(
@@ -212,7 +217,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
     }, 50);
 
     return () => clearTimeout(timer);
-  }, [allMonths, currentYear, currentMonth, currentDayNum]);
+  }, [allMonths, currentYear, currentMonth, currentDayNum, today]);
 
   // 6. Fetch day-offs for visible month
   useEffect(() => {
@@ -375,13 +380,13 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
   };
 
   return (
-    <div className="max-w-xl mx-auto relative flex flex-col items-center justify-center">
+    <div className="max-w-2xl mx-auto relative flex flex-col items-center justify-center w-full">
       {/* Top Toolbar */}
       <div className="w-full flex justify-between items-center mb-3 px-1">
         <button
           type="button"
           onClick={scrollToCurrentMonth}
-          className="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 font-semibold text-xs border border-pink-200 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+          className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-700 text-white font-semibold text-xs border border-stone-900 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
           title="เลื่อนไปยังเดือนปัจจุบัน"
         >
           <FaCalendarDay size={12} />
@@ -392,7 +397,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
           <button
             type="button"
             onClick={() => scroll(-1)}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:cursor-pointer transition-all active:scale-95 shadow-xs"
+            className="p-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 hover:cursor-pointer transition-all active:scale-95 shadow-xs"
             title="เดือนก่อนหน้า"
           >
             <FaAngleLeft size={16} />
@@ -400,7 +405,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
           <button
             type="button"
             onClick={() => scroll(1)}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:cursor-pointer transition-all active:scale-95 shadow-xs"
+            className="p-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 hover:cursor-pointer transition-all active:scale-95 shadow-xs"
             title="เดือนถัดไป"
           >
             <FaAngleRight size={16} />
@@ -411,7 +416,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
       {/* Month Carousel */}
       <div
         ref={scrollRef}
-        className="flex w-xl gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar"
+        className="flex w-full gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar"
       >
         {allMonths.map((month, monthIdx) => {
           const monthKey = `${month.year}-${String(month.month).padStart(2, "0")}`;
@@ -476,21 +481,21 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
               ref={(el) => {
                 monthRefs.current[monthIdx] = el;
               }}
-              className="snap-start shrink-0 w-full min-w-xl snap-center bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs"
+              className="snap-start shrink-0 w-full min-w-xl snap-center bg-white rounded-3xl p-5 border border-stone-200 shadow-xs"
             >
               {/* Month & Year Title Header */}
               <div className="flex mb-3 gap-2 items-baseline justify-between">
                 <div className="flex items-baseline gap-2">
-                  <div className="text-3xl font-extrabold text-slate-800 tracking-tight">
+                  <div className="font-display text-3xl font-extrabold text-stone-900 tracking-tight">
                     {MONTH_NAMES[month.month - 1]}
                   </div>
-                  <div className="text-lg font-medium text-slate-500">
+                  <div className="text-lg font-medium text-stone-400">
                     {month.year}
                   </div>
                 </div>
 
                 {isThisMonthCurrent && (
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-600 border border-pink-200">
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-700 text-white border border-pink-700">
                     เดือนนี้
                   </span>
                 )}
@@ -502,16 +507,16 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
                   <div
                     key={idx}
                     className={`py-1.5 rounded-lg text-center text-xs font-semibold ${label === "Sun"
-                        ? "text-red-500 bg-red-50/60"
+                        ? "text-rose-600 bg-rose-50"
                         : label === "Sat"
                           ? "text-violet-700 bg-violet-50/60"
-                          : "text-slate-600 bg-slate-100/70"
+                          : "text-stone-600 bg-stone-100/70"
                       }`}
                   >
                     {label}
                   </div>
                 ))}
-                <div className="py-1.5 rounded-lg bg-pink-50 text-pink-500 font-semibold text-center text-xs flex items-center justify-center">
+                <div className="py-1.5 rounded-lg bg-pink-50 text-pink-700 font-semibold text-center text-xs flex items-center justify-center">
                   Week
                 </div>
               </div>
@@ -561,34 +566,34 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
                         if (!cell.isInThisMonth) {
                           // Day belongs to neighboring month
                           if (!isWithinCalendar || status === "future") {
-                            cellClass = `bg-slate-50/50 ${isSunday ? "text-red-200" : "text-slate-300"}`;
+                            cellClass = `bg-stone-50/70 ${isSunday ? "text-rose-300" : "text-stone-300"}`;
                           } else if (status === "attended") {
-                            cellClass = "bg-emerald-300/60 text-white font-medium";
+                            cellClass = "bg-emerald-500/70 text-white font-medium";
                             statusText = "มา";
                           } else if (status === "partial") {
-                            cellClass = "bg-amber-300/70 text-white font-medium";
+                            cellClass = "bg-amber-400/80 text-white font-medium";
                             statusText = "ไม่ครบ";
                           } else if (status === "absent") {
-                            cellClass = "bg-rose-300/60 text-white font-medium";
+                            cellClass = "bg-rose-400/70 text-white font-medium";
                             statusText = "ขาด";
                           } else {
-                            cellClass = `bg-slate-50/50 ${isSunday ? "text-red-200" : "text-slate-300"}`;
+                            cellClass = `bg-stone-50/70 ${isSunday ? "text-rose-300" : "text-stone-300"}`;
                           }
                         } else {
                           // Day belongs to current month
                           if (status === "dayOff") {
-                            cellClass = "bg-violet-100 text-violet-500/80";
+                            cellClass = "bg-violet-100 text-violet-600";
                             statusText = "หยุด";
                           } else if (isSunday) {
-                            cellClass = "bg-slate-50 text-red-500";
+                            cellClass = "bg-stone-50 text-rose-500";
                           } else if (isSaturday) {
-                            cellClass = "bg-slate-50 text-violet-800";
+                            cellClass = "bg-stone-50 text-violet-800";
                           } else if (!isWithinCalendar || status === "future") {
                             // วันที่ยังมาไม่ถึง หรืออยู่นอกช่วงเวลาภาคเรียน เป็นสีเทา
-                            cellClass = "bg-slate-100 text-slate-400 border border-slate-200/50";
+                            cellClass = "bg-stone-100 text-stone-400 border border-stone-200/60";
                           } else if (status === "attended") {
                             // เข้าเรียนครบทุกคาบ (เขียว)
-                            cellClass = "bg-emerald-400 text-white font-semibold shadow-xs";
+                            cellClass = "bg-emerald-500 text-white font-semibold shadow-xs";
                             statusText = "มา";
                           } else if (status === "partial") {
                             // เข้าไม่ครบทุกคาบ (เหลือง)
@@ -603,7 +608,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
 
                         // Highlight วันนี้
                         const todayHighlightClass = isToday
-                          ? "ring-2 ring-pink-500 ring-offset-2 ring-offset-white shadow-sm z-10"
+                          ? "ring-2 ring-pink-700 ring-offset-2 ring-offset-white shadow-sm z-10"
                           : "";
 
                         return (
@@ -631,13 +636,13 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
                           >
                             <div className="flex items-center justify-between w-full">
                               <span
-                                className={`text-[12px] ${isToday ? "font-bold text-pink-600" : ""
+                                className={`text-[12px] ${isToday ? "font-bold text-pink-700" : ""
                                   }`}
                               >
                                 {cell.dateNumber}
                               </span>
                               {isToday && (
-                                <span className="text-[8px] font-bold bg-pink-500 text-white px-1 py-0.2 rounded-sm shadow-2xs leading-tight">
+                                <span className="text-[8px] font-bold bg-pink-700 text-white px-1 py-0.2 rounded-sm shadow-2xs leading-tight">
                                   วันนี้
                                 </span>
                               )}
@@ -657,7 +662,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
                       <button
                         type="button"
                         onClick={() => handleViewWeek(weekCells)}
-                        className="h-12 flex items-center justify-center rounded-xl bg-pink-50/60 border border-pink-200/60 text-xs font-semibold text-pink-500 hover:text-pink-600 hover:bg-pink-100/70 cursor-pointer transition-all active:scale-95 shadow-2xs"
+                        className="h-12 flex items-center justify-center rounded-xl bg-pink-50/70 border border-pink-200/70 text-xs font-bold text-pink-700 hover:bg-pink-100 cursor-pointer transition-all active:scale-95 shadow-2xs"
                         title="ดูตารางเรียนประจำสัปดาห์นี้"
                       >
                         View
@@ -668,13 +673,13 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
               </div>
 
               {/* Legend Helper */}
-              <div className="flex items-center justify-center gap-3 mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex-wrap">
+              <div className="flex items-center justify-center gap-3 mt-4 pt-3 border-t border-stone-100 text-[11px] text-stone-500 flex-wrap">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full ring-2 ring-pink-500 bg-white" />
+                  <span className="w-2.5 h-2.5 rounded-full ring-2 ring-pink-700 bg-white" />
                   <span>วันนี้</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                   <span>มาเรียน (ครบ)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -686,7 +691,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
                   <span>ขาดเรียน (Default)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-300" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-stone-200 border border-stone-300" />
                   <span>ยังไม่ถึง</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -702,27 +707,27 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
       {/* Timetable Modal Overlay */}
       {isModalOpen && selectedWeek && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-sm animate-fadeIn"
           onClick={() => setIsModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-y-auto p-6 relative flex flex-col gap-4 border border-slate-100"
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-y-auto p-6 relative flex flex-col gap-4 border border-stone-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header / Title */}
-            <div className="flex justify-between items-center border-b border-slate-100 pb-4">
+            <div className="flex justify-between items-center border-b border-stone-100 pb-4">
               <div>
-                <h2 className="text-xl font-bold text-slate-800">
+                <h2 className="text-xl font-bold text-stone-900">
                   ตารางเรียนห้อง {roomId}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-stone-500 mt-0.5">
                   {selectedWeek.label} • คลิกที่คาบเรียนเพื่อบันทึกสถานะ (มา / ขาด)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 transition-colors text-2xl font-bold leading-none p-2 rounded-xl hover:bg-slate-100 cursor-pointer"
+                className="text-stone-400 hover:text-stone-600 transition-colors text-2xl font-bold leading-none p-2 rounded-xl hover:bg-stone-100 cursor-pointer"
               >
                 &times;
               </button>

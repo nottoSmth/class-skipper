@@ -1,28 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6f3ee;
+  --foreground: #1c1917;
+  --accent: #be185d;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex-thai);
+  --font-display: var(--font-plex-thai-looped);
 }
-
-/* @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-} */
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-plex-thai), sans-serif;
 }
 
 /* hide scrollbar everywhere */
@@ -33,4 +27,57 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;  /* IE + Edge */
   scrollbar-width: none;     /* Firefox */
+}
+
+/* Modal fade-in (referenced by the Calendar week-view modal) */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+/* Single orchestrated entrance for the at-risk summary strip */
+@keyframes fadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Entrance for the page hero */
+@keyframes pageRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-fadeRise {
+    animation: fadeRise 0.45s ease-out both;
+  }
+  .animate-pageRise {
+    animation: pageRise 0.55s ease-out both;
+  }
+  .animate-pageRise-delay-1 {
+    animation: pageRise 0.55s ease-out 0.08s both;
+  }
+  .animate-pageRise-delay-2 {
+    animation: pageRise 0.55s ease-out 0.16s both;
+  }
 }
