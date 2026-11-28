@@ -1,39 +1,44 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { Header } from "@/lib/client/components/Components";
 
 export default function SettingsPage() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showOld, setShowOld] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  // Server-returned error for the old password field
   const [oldPasswordError, setOldPasswordError] = useState<string | null>(null);
-
-  // Derived inline errors (shown after user has touched each field)
   const [touched, setTouched] = useState({ old: false, new: false, confirm: false });
 
-  const oldErr = touched.old && !oldPassword ? "กรุณากรอกรหัสผ่านเดิม" : oldPasswordError;
+  const oldErr =
+    touched.old && !oldPassword ? "กรุณากรอกรหัสผ่านเดิม" : oldPasswordError;
   const newErr =
     touched.new && !newPassword
       ? "กรุณากรอกรหัสผ่านใหม่"
       : touched.new && newPassword.length < 6
-      ? "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร"
-      : null;
+        ? "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร"
+        : null;
   const confirmErr =
     touched.confirm && !confirmPassword
       ? "กรุณายืนยันรหัสผ่านใหม่"
       : touched.confirm && confirmPassword !== newPassword
-      ? "รหัสผ่านไม่ตรงกัน"
-      : null;
+        ? "รหัสผ่านไม่ตรงกัน"
+        : null;
 
-  const isValid = !!oldPassword && newPassword.length >= 6 && confirmPassword === newPassword;
+  const hasMinLength = newPassword.length >= 6;
+  const passwordsMatch =
+    confirmPassword.length > 0 && confirmPassword === newPassword;
+  const isValid = !!oldPassword && hasMinLength && confirmPassword === newPassword;
 
   const handleChangePassword = async () => {
-    // Mark all touched so errors show
     setTouched({ old: true, new: true, confirm: true });
     setOldPasswordError(null);
     setSuccess(false);
@@ -48,7 +53,6 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        // Show server error inline under the old password field
         setOldPasswordError(data.error || "เกิดข้อผิดพลาด");
       } else {
         setSuccess(true);
@@ -65,109 +69,220 @@ export default function SettingsPage() {
   };
 
   const inputBase =
-    "w-full px-3 py-2.5 border rounded-xl text-sm focus:ring-2 focus:outline-none transition-colors";
-  const inputOk = "border-slate-200 focus:ring-pink-400";
-  const inputBad = "border-red-300 bg-red-50 focus:ring-red-300";
+    "w-full pl-3.5 pr-11 py-2.5 border rounded-xl text-sm bg-surface text-foreground placeholder:text-foreground-subtle/60 focus:outline-none focus:ring-2 transition-all";
+  const inputOk = "border-border focus:border-brand-500 focus:ring-brand-500/15";
+  const inputBad = "border-rose-300 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15";
 
   return (
-    <div className="min-h-screen bg-slate-50/40">
+    <div className="min-h-screen bg-background">
       <Header />
-      <main className="max-w-lg mx-auto pt-28 pb-20 px-4">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-slate-800">ตั้งค่าบัญชี</h2>
-          <p className="text-sm text-slate-500 mt-1">จัดการรหัสผ่านของคุณ</p>
+
+      <main className="max-w-xl mx-auto pt-26 pb-20 px-4 sm:px-6 animate-fade-up">
+        <div className="mb-7 space-y-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground-subtle hover:text-brand-600 transition-colors"
+          >
+            <span>←</span>
+            <span>กลับหน้าปฏิทิน</span>
+          </Link>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-600">
+              Account Security
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mt-0.5">
+              ตั้งค่าบัญชี
+            </h1>
+            <p className="text-sm text-foreground-muted mt-1">
+              อัปเดตรหัสผ่านสำหรับเข้าสู่ระบบ SixSeven
+            </p>
+          </div>
         </div>
 
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-r from-pink-500 to-rose-500 px-6 py-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-              </svg>
-              เปลี่ยนรหัสผ่าน
-            </h3>
+        <section className="bg-surface rounded-2xl border border-border shadow-[0_1px_4px_rgba(27,23,25,0.04)] overflow-hidden">
+          <div className="px-6 py-4 border-b border-border bg-surface-subtle/40 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-foreground">
+                เปลี่ยนรหัสผ่าน
+              </h2>
+              <p className="text-xs text-foreground-subtle mt-0.5">
+                กรอกรหัสผ่านเดิมเพื่อยืนยันตัวตนก่อนตั้งรหัสผ่านใหม่
+              </p>
+            </div>
           </div>
 
           <form
             autoComplete="off"
-            onSubmit={(e) => { e.preventDefault(); handleChangePassword(); }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleChangePassword();
+            }}
             className="p-6 space-y-5"
           >
             {/* Old password */}
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">รหัสผ่านเดิม</label>
-              <input
-                type="password"
-                value={oldPassword}
-                onChange={(e) => {
-                  setOldPassword(e.target.value);
-                  setOldPasswordError(null); // clear server error on retype
-                }}
-                onBlur={() => setTouched((t) => ({ ...t, old: true }))}
-                autoComplete="current-password"
-                className={`${inputBase} ${oldErr ? inputBad : inputOk}`}
-                placeholder="••••••••"
-              />
-              {oldErr && <p className="text-xs text-red-500 mt-1">{oldErr}</p>}
+              <label
+                htmlFor="old-password"
+                className="block text-xs font-semibold text-foreground-muted mb-1.5"
+              >
+                รหัสผ่านเดิม
+              </label>
+              <div className="relative">
+                <input
+                  id="old-password"
+                  type={showOld ? "text" : "password"}
+                  value={oldPassword}
+                  onChange={(e) => {
+                    setOldPassword(e.target.value);
+                    setOldPasswordError(null);
+                  }}
+                  onBlur={() => setTouched((t) => ({ ...t, old: true }))}
+                  autoComplete="current-password"
+                  className={`${inputBase} ${oldErr ? inputBad : inputOk}`}
+                  placeholder="กรอกรหัสผ่านเดิม"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowOld((v) => !v)}
+                  aria-label={showOld ? "ซ่อนรหัสผ่านเดิม" : "แสดงรหัสผ่านเดิม"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-foreground-subtle hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                >
+                  {showOld ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
+                </button>
+              </div>
+              {oldErr && <p className="text-xs text-rose-600 mt-1.5">{oldErr}</p>}
             </div>
 
-            {/* New password */}
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">
-                รหัสผ่านใหม่{" "}
-                <span className="font-normal text-slate-400">(อย่างน้อย 6 ตัวอักษร)</span>
-              </label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, new: true }))}
-                autoComplete="new-password"
-                className={`${inputBase} ${newErr ? inputBad : inputOk}`}
-                placeholder="••••••••"
-              />
-              {newErr && <p className="text-xs text-red-500 mt-1">{newErr}</p>}
-            </div>
+            <div className="border-t border-border/70 pt-5 space-y-5">
+              {/* New password */}
+              <div>
+                <label
+                  htmlFor="new-password"
+                  className="block text-xs font-semibold text-foreground-muted mb-1.5"
+                >
+                  รหัสผ่านใหม่
+                </label>
+                <div className="relative">
+                  <input
+                    id="new-password"
+                    type={showNew ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    onBlur={() => setTouched((t) => ({ ...t, new: true }))}
+                    autoComplete="new-password"
+                    className={`${inputBase} ${newErr ? inputBad : inputOk}`}
+                    placeholder="อย่างน้อย 6 ตัวอักษร"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((v) => !v)}
+                    aria-label={showNew ? "ซ่อนรหัสผ่านใหม่" : "แสดงรหัสผ่านใหม่"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-foreground-subtle hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                  >
+                    {showNew ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
+                  </button>
+                </div>
+                {newErr && <p className="text-xs text-rose-600 mt-1.5">{newErr}</p>}
+              </div>
 
-            {/* Confirm password */}
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">
-                ยืนยันรหัสผ่านใหม่
-              </label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
-                autoComplete="new-password"
-                className={`${inputBase} ${confirmErr ? inputBad : inputOk}`}
-                placeholder="••••••••"
-              />
-              {confirmErr && <p className="text-xs text-red-500 mt-1">{confirmErr}</p>}
+              {/* Confirm password */}
+              <div>
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-xs font-semibold text-foreground-muted mb-1.5"
+                >
+                  ยืนยันรหัสผ่านใหม่
+                </label>
+                <div className="relative">
+                  <input
+                    id="confirm-password"
+                    type={showConfirm ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
+                    autoComplete="new-password"
+                    className={`${inputBase} ${confirmErr ? inputBad : inputOk}`}
+                    placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((v) => !v)}
+                    aria-label={
+                      showConfirm ? "ซ่อนยืนยันรหัสผ่าน" : "แสดงยืนยันรหัสผ่าน"
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-foreground-subtle hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                  >
+                    {showConfirm ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
+                  </button>
+                </div>
+                {confirmErr && (
+                  <p className="text-xs text-rose-600 mt-1.5">{confirmErr}</p>
+                )}
+              </div>
+
+              {/* Live Requirement Checklist */}
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs pt-0.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 transition-colors ${
+                    hasMinLength ? "text-emerald-700 font-medium" : "text-foreground-subtle"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      hasMinLength ? "bg-emerald-500" : "bg-border-strong"
+                    }`}
+                  />
+                  อย่างน้อย 6 ตัวอักษร
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 transition-colors ${
+                    passwordsMatch ? "text-emerald-700 font-medium" : "text-foreground-subtle"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      passwordsMatch ? "bg-emerald-500" : "bg-border-strong"
+                    }`}
+                  />
+                  รหัสผ่านใหม่ตรงกัน
+                </span>
+              </div>
             </div>
 
             {/* Success banner */}
             {success && (
-              <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm px-4 py-3 rounded-xl">
-                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              <div
+                role="status"
+                className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-4 py-3 rounded-xl"
+              >
+                <svg
+                  className="w-4 h-4 shrink-0 text-emerald-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M5 13l4 4L19 7"
+                  />
                 </svg>
-                เปลี่ยนรหัสผ่านสำเร็จ
+                <span>เปลี่ยนรหัสผ่านสำเร็จเรียบร้อยแล้ว</span>
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 text-sm font-bold bg-pink-500 text-white rounded-xl hover:bg-pink-600 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+              className="w-full py-3 text-sm font-semibold bg-brand-500 hover:bg-brand-600 text-white rounded-xl disabled:opacity-50 transition-all active:scale-[0.99] shadow-[0_2px_8px_rgba(204,40,113,0.25)] cursor-pointer"
             >
-              {loading ? "กำลังบันทึก..." : "เปลี่ยนรหัสผ่าน"}
+              {loading ? "กำลังบันทึก..." : "บันทึกรหัสผ่านใหม่"}
             </button>
           </form>
         </section>
 
-        <p className="text-center text-xs text-slate-400 mt-8">
+        <p className="text-center text-xs text-foreground-subtle mt-8">
           หากพบปัญหาติดต่อเจ้ปูน ห้อง 76 ตึกศิลปะ
         </p>
       </main>

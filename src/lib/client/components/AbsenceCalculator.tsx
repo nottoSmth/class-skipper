@@ -12,19 +12,12 @@ import {
   parseDateString,
   formatThaiDateRange,
 } from "@/lib/client/attendanceStorage";
-import {
-  FaUserTie,
-  FaExclamationTriangle,
-  FaCheckCircle,
-  FaCalendarCheck,
-  FaTimesCircle,
-} from "react-icons/fa";
 
 interface SubjectItem {
-  id: string; // e.g. "ก67676"
-  subject: string; // e.g. "วิชาจีบสาว"
-  teacher: string; // e.g. "เจ้ปูนสุดสวย"
-  periods: { dayId: number; periodIndex: number }[]; // days (1=Mon, ..., 5=Fri)
+  id: string;
+  subject: string;
+  teacher: string;
+  periods: { dayId: number; periodIndex: number }[];
 }
 
 interface AbsenceCalculatorProps {
@@ -39,7 +32,6 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
   const [semesterStart, setSemesterStart] = useState<string>("2026-10-15");
   const [semesterEnd, setSemesterEnd] = useState<string>("2027-02-01");
 
-  // Load and listen to shared attendance
   useEffect(() => {
     setAttendanceMap(getAttendanceMap());
     const unsubscribe = subscribeToAttendance(() => {
@@ -48,12 +40,10 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
     return () => unsubscribe();
   }, []);
 
-  // Fetch timetable subjects and calendar range
   useEffect(() => {
     async function fetchSubjectsAndCalendar() {
       setLoading(true);
       try {
-        // 1. Fetch calendar properties
         const calPropSnap = await getDoc(
           doc(singletonFirestorePublic, "calendar", "properties")
         );
@@ -71,7 +61,6 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
           }
         }
 
-        // Fetch day-offs
         const dayOffSnap = await getDocs(
           collection(singletonFirestorePublic, "calendar", "properties", "day-off")
         );
@@ -88,7 +77,6 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
         });
         setDayOffMap(dayOffs);
 
-        // 2. Fetch timetable classes for room
         const subjectsMap: Record<string, SubjectItem> = {};
         for (let dayId = 1; dayId <= 5; dayId++) {
           const classRef = collection(
@@ -124,65 +112,45 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
     fetchSubjectsAndCalendar();
   }, [roomId]);
 
-  // Today reference
-  const today = useMemo(() => {
-    const d = new Date();
-    d.setHours(23, 59, 59, 999);
-    return d;
-  }, []);
-
   const todayKey = useMemo(() => {
     const d = new Date();
     return formatDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate());
   }, []);
 
-  // Automatic calculation strictly from scheduled sessions and attendance records
-  // "ส่วนจำนวนวันที่ลาได้ให้เช็คจากวันที่เข้าเท่านั้นโดยแก้เองเหมือนในรูปไม่ได้"
   const calculations = useMemo(() => {
-    // Current semester window derived from Firebase start-calendar and end-calendar
     const termStart = parseDateString(semesterStart);
     const termEnd = parseDateString(semesterEnd);
 
     return subjects.map((subj) => {
       let totalSemesterHours = 0;
-      let pastScheduledHours = 0;
       let totalAttended = 0;
       let totalMissed = 0;
 
-      // Iterate through each date in the academic semester
       const cur = new Date(termStart);
       while (cur <= termEnd) {
-        const dow = cur.getDay(); // 1 = Mon ... 5 = Fri
+        const dow = cur.getDay();
         const dateKey = formatDateKey(
           cur.getFullYear(),
           cur.getMonth() + 1,
           cur.getDate()
         );
 
-        // Check if this is a school day and not a day-off
         if (dow >= 1 && dow <= 5 && !dayOffMap[dateKey]) {
           const scheduledPeriods = subj.periods.filter((p) => p.dayId === dow);
 
           if (scheduledPeriods.length > 0) {
-            // Count total scheduled sessions across the semester
             totalSemesterHours += scheduledPeriods.length;
 
-            // If date is in the past or today, evaluate attendance
             if (dateKey <= todayKey) {
-              pastScheduledHours += scheduledPeriods.length;
-
               scheduledPeriods.forEach((sp) => {
                 const pKey = getPeriodKey(dateKey, sp.periodIndex);
                 const pVal = attendanceMap[pKey];
 
                 if (pVal === true) {
-                  // Checked as attended
                   totalAttended += 1;
                 } else if (pVal === undefined && attendanceMap[dateKey] === true) {
-                  // Day level checked as attended
                   totalAttended += 1;
                 } else {
-                  // Not attended (absent by default for past dates)
                   totalMissed += 1;
                 }
               });
@@ -192,17 +160,23 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
         cur.setDate(cur.getDate() + 1);
       }
 
-      // If timetable is empty or minimal, provide a minimum semester hours fallback
       const totalHours = totalSemesterHours > 0 ? totalSemesterHours : 20;
-
-      // Max allowed absence quota: Standard 20% of total class hours (เกณฑ์เวลาเรียน 80%)
-      // ปัดเศษลงตามจริง (เช่น 2 ชั่วโมง 20% คือ 0.4 -> ปัดลงเป็น 0 รอบ)
-      const maxAbsence = Math.floor(totalHours * 0.20);
-
+      const maxAbsence = Math.floor(totalHours * 0.2);
       const remainingQuota = maxAbsence - totalMissed;
-      const percentageUsed = maxAbsence > 0
-        ? Math.min(100, Math.round((totalMissed / maxAbsence) * 100))
-        : (totalMissed > 0 ? 100 : 0);
+      const percentageUsed =
+        maxAbsence > 0
+          ? Math.min(100, Math.round((totalMissed / maxAbsence) * 100))
+          : totalMissed > 0
+            ? 100
+            : 0;
+
+      const isOverQuota = totalMissed > maxAbsence;
+      const isAtQuota = !isOverQuota && totalMissed === maxAbsence;
+      const isWarning =
+        maxAbsence > 0 &&
+        totalMissed >= Math.ceil(maxAbsence * 0.75) &&
+        !isAtQuota &&
+        !isOverQuota;
 
       return {
         subject: subj,
@@ -212,9 +186,24 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
         maxAbsence,
         remainingQuota,
         percentageUsed,
+        isOverQuota,
+        isAtQuota,
+        isWarning,
       };
     });
   }, [subjects, attendanceMap, dayOffMap, todayKey, semesterStart, semesterEnd]);
+
+  const overview = useMemo(() => {
+    let over = 0;
+    let caution = 0;
+    let safe = 0;
+    calculations.forEach((c) => {
+      if (c.isOverQuota) over++;
+      else if (c.isAtQuota || c.isWarning || c.maxAbsence === 0) caution++;
+      else safe++;
+    });
+    return { total: calculations.length, over, caution, safe };
+  }, [calculations]);
 
   const todayFormatted = useMemo(() => {
     const d = new Date();
@@ -228,41 +217,79 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
 
   if (loading) {
     return (
-      <div className="w-full max-w-xl p-6 bg-white/80 rounded-2xl shadow-sm border border-pink-100 flex items-center justify-center text-slate-400">
-        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-pink-500 mr-3"></div>
-        กำลังคำนวณข้อมูลวิชาที่ขาดจากตารางเรียน...
+      <div className="w-full p-10 bg-surface rounded-2xl border border-border flex flex-col items-center justify-center gap-3 text-sm text-foreground-subtle">
+        <div className="h-6 w-6 rounded-full border-2 border-brand-200 border-t-brand-500 animate-spin" />
+        <span>กำลังคำนวณโควตาขาดเรียนจากตารางเรียน...</span>
       </div>
     );
   }
 
   if (subjects.length === 0) {
-    return null;
+    return (
+      <div className="w-full p-8 bg-surface rounded-2xl border border-border text-center space-y-1.5">
+        <p className="text-sm font-semibold text-foreground">
+          ยังไม่มีข้อมูลรายวิชาสำหรับห้อง {roomId}
+        </p>
+        <p className="text-xs text-foreground-subtle">
+          เลือกห้องเรียนอื่น หรือให้ผู้ดูแลระบบเพิ่มตารางเรียนของห้องนี้
+        </p>
+      </div>
+    );
   }
 
   return (
-    <div className="w-full max-w-xl mx-auto flex flex-col gap-4">
-      {/* Header Container */}
-      <div className="bg-linear-to-r from-pink-500 to-rose-400 rounded-2xl p-5 text-white shadow-md">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-xs">
-              <FaCalendarCheck size={20} />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold">คำนวณวิชาที่ขาดเรียน</h2>
-              <p className="text-xs text-pink-100 mt-0.5">
-                ภาคเรียน: {formatThaiDateRange(semesterStart, semesterEnd)} • คำนวณถึงปัจจุบัน ({todayFormatted})
-              </p>
-            </div>
+    <section className="w-full bg-surface rounded-2xl border border-border shadow-[0_1px_4px_rgba(27,23,25,0.04)] overflow-hidden">
+      {/* Editorial Header & Real-Data Summary Strip */}
+      <div className="px-5 py-4 border-b border-border space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-foreground tracking-tight">
+              โควตาขาดเรียนรายวิชา
+            </h2>
+            <p className="text-xs text-foreground-muted">
+              ภาคเรียน {formatThaiDateRange(semesterStart, semesterEnd)} • คำนวณถึง {todayFormatted}
+            </p>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 bg-white/25 rounded-full backdrop-blur-xs">
+          <span className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 border border-brand-200/80 tabular-nums">
             ห้อง {roomId}
           </span>
         </div>
+
+        {/* Summary Counters */}
+        <div className="grid grid-cols-3 divide-x divide-border rounded-xl bg-surface-subtle/60 border border-border/80">
+          <div className="px-3 py-2.5 text-center">
+            <div className="text-[11px] font-medium text-foreground-subtle">
+              รายวิชาทั้งหมด
+            </div>
+            <div className="font-display text-lg font-extrabold text-foreground tabular-nums mt-0.5">
+              {overview.total}
+            </div>
+          </div>
+          <div className="px-3 py-2.5 text-center">
+            <div className="text-[11px] font-medium text-emerald-700">
+              ปลอดภัย
+            </div>
+            <div className="font-display text-lg font-extrabold text-emerald-700 tabular-nums mt-0.5">
+              {overview.safe}
+            </div>
+          </div>
+          <div className="px-3 py-2.5 text-center">
+            <div className="text-[11px] font-medium text-rose-600">
+              ต้องระวัง / เกินเกณฑ์
+            </div>
+            <div className="font-display text-lg font-extrabold text-rose-600 tabular-nums mt-0.5">
+              {overview.caution + overview.over}
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-foreground-subtle leading-relaxed">
+          *(เลขแรกคือเลขที่ขาด เลขสองคือขาดได้ทั้งหมดตามเกณฑ์ 20%) คำนวณอัตโนมัติจากวันเข้าเรียนถึงปัจจุบัน
+        </p>
       </div>
 
-      {/* Subject Cards */}
-      <div className="flex flex-col gap-3">
+      {/* Unified Subject Ledger */}
+      <div className="divide-y divide-border">
         {calculations.map(
           ({
             subject,
@@ -272,139 +299,140 @@ export default function AbsenceCalculator({ roomId = "67" }: AbsenceCalculatorPr
             maxAbsence,
             remainingQuota,
             percentageUsed,
+            isOverQuota,
+            isAtQuota,
+            isWarning,
           }) => {
-            const isOverQuota = totalMissed > maxAbsence;
-            const isAtQuota = totalMissed === maxAbsence;
-            const isWarning = maxAbsence > 0 && totalMissed >= Math.ceil(maxAbsence * 0.75) && !isAtQuota && !isOverQuota;
-
             const barColor = isOverQuota
               ? "bg-rose-500"
               : maxAbsence === 0
-              ? (totalMissed > 0 ? "bg-rose-500" : "bg-emerald-400")
-              : isAtQuota
-              ? "bg-amber-500"
-              : isWarning
-              ? "bg-orange-400"
-              : "bg-emerald-400";
+                ? totalMissed > 0
+                  ? "bg-rose-500"
+                  : "bg-emerald-500"
+                : isAtQuota
+                  ? "bg-amber-500"
+                  : isWarning
+                    ? "bg-orange-500"
+                    : "bg-emerald-500";
+
+            const accentEdge = isOverQuota
+              ? "bg-rose-500"
+              : maxAbsence === 0
+                ? totalMissed > 0
+                  ? "bg-rose-500"
+                  : "bg-amber-400"
+                : isAtQuota
+                  ? "bg-amber-500"
+                  : isWarning
+                    ? "bg-orange-400"
+                    : "bg-emerald-500";
+
+            let statusLabel: string;
+            let statusClass: string;
+
+            if (isOverQuota) {
+              statusLabel = "ขาดเกินโควตา (มส.)";
+              statusClass = "bg-rose-50 text-rose-700 border-rose-200";
+            } else if (maxAbsence === 0) {
+              statusLabel = "ห้ามขาด";
+              statusClass = "bg-amber-50 text-amber-800 border-amber-200";
+            } else if (isAtQuota) {
+              statusLabel = "ครบโควตาแล้ว";
+              statusClass = "bg-amber-50 text-amber-800 border-amber-200";
+            } else if (isWarning) {
+              statusLabel = `เสี่ยง • เหลือ ${remainingQuota} ครั้ง`;
+              statusClass = "bg-orange-50 text-orange-700 border-orange-200";
+            } else {
+              statusLabel = `ปลอดภัย • เหลือ ${remainingQuota} ครั้ง`;
+              statusClass = "bg-emerald-50 text-emerald-700 border-emerald-200";
+            }
 
             return (
-              <div
-                key={subject.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col gap-3.5 relative overflow-hidden"
+              <article
+                key={`${subject.id}-${subject.subject}`}
+                className="relative pl-5 pr-4 sm:pr-5 py-4 hover:bg-surface-subtle/40 transition-colors"
               >
-                {/* Status indicator bar on left */}
-                <div
-                  className={`absolute top-0 left-0 bottom-0 w-1.5 ${barColor}`}
+                {/* Left semantic status edge */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full ${accentEdge}`}
                 />
 
-                {/* Top Row: Subject Name, ID, Teacher */}
-                <div className="flex items-start justify-between gap-2 pl-1">
-                  <div>
+                {/* Primary Spec Row + Quota Figure */}
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-slate-800 text-base">
+                      <h3 className="text-[15px] font-bold text-foreground leading-snug">
                         {subject.subject}
-                      </span>
-                      <span className="text-xs font-mono font-medium px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md">
+                      </h3>
+                      <span className="text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-surface-subtle text-foreground-muted border border-border/70">
                         {subject.id}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
-                      <FaUserTie className="text-pink-400" size={11} />
+
+                    {/* Exact required Thai summary specification */}
+                    <p className="text-xs text-foreground-muted leading-relaxed">
                       <span>โดย {subject.teacher}</span>
-                    </div>
+                      <span className="mx-1.5 text-border-strong">•</span>
+                      <span className="font-semibold text-brand-700 tabular-nums">
+                        ขาด {totalMissed}/{maxAbsence} จากทั้งหมด {totalHours}ชั่วโมงเรียน
+                      </span>
+                    </p>
                   </div>
+
+                  {/* Status Pill */}
+                  <span
+                    className={`self-start shrink-0 inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-lg border tabular-nums ${statusClass}`}
+                  >
+                    {statusLabel}
+                  </span>
                 </div>
 
-                {/* EXACT SPECIFICATION REQUIREMENT DISPLAY:
-                    "วิชาจีบสาว จส676767 โดยครูพี่ปูน ขาด 2/4 จากทั้งหมด 67ชั่วโมงเรียน"
-                    "(เลขแรกคือเลขที่ขาด เลขสองคือขาดได้ทั้งหมด) ตอนคำนวนวันขาด ให้คำนวนถึง ปัจจุบัน" */}
-                <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100 flex flex-col gap-1.5">
-                  <div className="text-sm font-semibold text-slate-700 leading-snug">
-                    <span className="text-slate-900 font-bold">{subject.subject}</span>{" "}
-                    <span className="font-mono text-slate-600">{subject.id}</span>{" "}
-                    <span>โดย {subject.teacher}</span>{" "}
-                    <span className="inline-block mt-1 sm:mt-0 font-bold text-pink-600">
-                      ขาด {totalMissed}/{maxAbsence} จากทั้งหมด {totalHours}ชั่วโมงเรียน
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    *(เลขแรกคือเลขที่ขาด เลขสองคือขาดได้ทั้งหมด) คำนวณอัตโนมัติจากวันเข้าเรียนถึงปัจจุบัน
-                  </div>
-                </div>
-
-                {/* Attendance Summary Chips */}
-                <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                  <div className="bg-emerald-50 rounded-xl p-2 border border-emerald-100">
-                    <div className="text-[10px] text-emerald-600 font-medium">เข้าเรียนแล้ว</div>
-                    <div className="font-extrabold text-emerald-700 text-sm mt-0.5">{totalAttended} คาบ</div>
-                  </div>
-                  <div className="bg-rose-50 rounded-xl p-2 border border-rose-100">
-                    <div className="text-[10px] text-rose-600 font-medium">ขาดเรียน</div>
-                    <div className="font-extrabold text-rose-700 text-sm mt-0.5">{totalMissed} คาบ</div>
-                  </div>
-                  <div className="bg-blue-50 rounded-xl p-2 border border-blue-100">
-                    <div className="text-[10px] text-blue-600 font-medium">เรียนทั้งหมด</div>
-                    <div className="font-extrabold text-blue-700 text-sm mt-0.5">{totalHours} คาบ</div>
-                  </div>
-                  <div className={`rounded-xl p-2 border ${
-                    remainingQuota <= 0 ? "bg-red-50 border-red-200" : "bg-slate-50 border-slate-200"
-                  }`}>
-                    <div className="text-[10px] text-slate-500 font-medium">ยังลาได้อีก</div>
-                    <div className={`font-extrabold text-sm mt-0.5 ${
-                      remainingQuota <= 0 ? "text-red-600" : "text-slate-800"
-                    }`}>
-                      {remainingQuota > 0 ? remainingQuota : 0} คาบ
-                    </div>
-                  </div>
-                </div>
-
-                {/* Progress Bar & Status Badge */}
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-500 font-medium">
-                      ใช้โควตาขาดเรียนไปแล้ว:{" "}
-                      <span className="font-semibold text-slate-700">
-                        {percentageUsed}%
-                      </span>
-                    </span>
-
-                    {/* Status Badges */}
-                    {isOverQuota ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-[11px] text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
-                        <FaTimesCircle size={11} /> ขาดเกินโควตา (มส.)
-                      </span>
-                    ) : maxAbsence === 0 ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-[11px] text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                        <FaExclamationTriangle size={11} /> ไม่มีโควตาขาดเรียน (ห้ามขาด)
-                      </span>
-                    ) : isAtQuota ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-[11px] text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                        <FaExclamationTriangle size={11} /> ครบโควตาแล้ว (ห้ามขาดอีก)
-                      </span>
-                    ) : isWarning ? (
-                      <span className="inline-flex items-center gap-1 font-semibold text-[11px] text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
-                        <FaExclamationTriangle size={11} /> เสี่ยง (เหลืออีก {remainingQuota} ครั้ง)
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 font-semibold text-[11px] text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                        <FaCheckCircle size={11} /> ปลอดภัย (เหลืออีก {remainingQuota} ครั้ง)
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Progress track */}
-                  <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                {/* Progress Bar + Compact Tabular Breakdown */}
+                <div className="mt-3 space-y-2">
+                  <div className="w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${percentageUsed}%` }}
                     />
                   </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-foreground-subtle flex-wrap tabular-nums">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span>
+                        เข้าเรียน{" "}
+                        <strong className="font-semibold text-emerald-700">
+                          {totalAttended}
+                        </strong>
+                      </span>
+                      <span>
+                        ขาด{" "}
+                        <strong className="font-semibold text-rose-600">
+                          {totalMissed}
+                        </strong>
+                      </span>
+                      <span>
+                        ยังลาได้{" "}
+                        <strong
+                          className={`font-semibold ${
+                            remainingQuota <= 0 ? "text-rose-600" : "text-foreground"
+                          }`}
+                        >
+                          {remainingQuota > 0 ? remainingQuota : 0} คาบ
+                        </strong>
+                      </span>
+                    </div>
+
+                    <span className="font-mono font-medium text-foreground-muted">
+                      ใช้โควตา {percentageUsed}%
+                    </span>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           }
         )}
       </div>
-    </div>
+    </section>
   );
 }

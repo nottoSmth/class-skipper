@@ -31,7 +31,7 @@ export default function CalendarEditor({
         body: JSON.stringify({ start, end }),
       });
       if (!res.ok) throw new Error("Failed to save");
-      showToast("บันทึกวันเปิด-ปิดภาคเรียนสำเร็จ ✓");
+      showToast("บันทึกวันเปิด-ปิดภาคเรียนสำเร็จ");
       setDirty(false);
     } catch (err) {
       console.error(err);
@@ -42,55 +42,68 @@ export default function CalendarEditor({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold text-slate-600 mb-1.5">
+          <label
+            htmlFor="term-start-date"
+            className="block text-xs font-semibold text-foreground-muted mb-1.5"
+          >
             วันเปิดภาคเรียน (Start)
           </label>
           <input
+            id="term-start-date"
             type="date"
             value={start}
             onChange={(e) => {
               setStart(e.target.value);
               setDirty(true);
             }}
-            className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-sm font-medium focus:ring-2 focus:ring-pink-400 focus:outline-none"
+            className="w-full px-3.5 py-2.5 border border-border rounded-xl bg-surface text-sm font-medium text-foreground tabular-nums focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 focus:outline-none"
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-slate-600 mb-1.5">
+          <label
+            htmlFor="term-end-date"
+            className="block text-xs font-semibold text-foreground-muted mb-1.5"
+          >
             วันปิดภาคเรียน (End)
           </label>
           <input
+            id="term-end-date"
             type="date"
             value={end}
             onChange={(e) => {
               setEnd(e.target.value);
               setDirty(true);
             }}
-            className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-sm font-medium focus:ring-2 focus:ring-pink-400 focus:outline-none"
+            className="w-full px-3.5 py-2.5 border border-border rounded-xl bg-surface text-sm font-medium text-foreground tabular-nums focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 focus:outline-none"
           />
         </div>
       </div>
 
       <div className="flex items-center gap-3">
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving || !dirty}
-          className="px-4 py-2 text-sm font-bold bg-pink-500 text-white rounded-xl hover:bg-pink-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-sm"
+          className="px-4 py-2 text-xs font-semibold bg-brand-500 text-white rounded-xl hover:bg-brand-600 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-xs"
         >
-          {saving ? "กำลังบันทึก..." : "บันทึก"}
+          {saving ? "กำลังบันทึก..." : "บันทึกช่วงภาคเรียน"}
         </button>
         {dirty && (
-          <span className="text-xs text-amber-600 font-medium">
-            • มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก
+          <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 font-medium">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก
           </span>
         )}
       </div>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 bg-slate-800 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg z-50">
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 bg-foreground text-white text-xs font-medium px-4 py-3 rounded-xl shadow-[0_12px_32px_rgba(27,23,25,0.24)] border border-white/10 z-50 animate-fade-up"
+        >
           {toast}
         </div>
       )}

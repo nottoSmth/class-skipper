@@ -12,9 +12,8 @@ import {
   parseCalendarPropertyDateKey,
 } from "@/lib/client/attendanceStorage";
 import { pushAttendanceMonth } from "@/lib/client/attendanceSync";
-import { FaCheck, FaTimes, FaCalendarAlt } from "react-icons/fa";
+import { FaCheck, FaTimes } from "react-icons/fa";
 
-// 1. Define types for the Timetable data structure
 interface PeriodData {
   subject: string;
   id?: string;
@@ -30,29 +29,31 @@ interface TimetableData {
 interface ColumnConfig {
   type: "period" | "break";
   label: string;
+  shortLabel: string;
   time: string;
   periodIndex?: number;
   durationMinutes: number;
 }
 
 const COLUMNS: ColumnConfig[] = [
-  { type: "period", label: "Period 1", time: "07:50 - 08:40", periodIndex: 1, durationMinutes: 50 },
-  { type: "period", label: "Period 2", time: "08:40 - 09:30", periodIndex: 2, durationMinutes: 50 },
-  { type: "break", label: "Break", time: "09:30 - 09:40", durationMinutes: 10 },
-  { type: "period", label: "Period 3", time: "09:40 - 10:30", periodIndex: 3, durationMinutes: 50 },
-  { type: "period", label: "Period 4", time: "10:30 - 11:20", periodIndex: 4, durationMinutes: 50 },
-  { type: "break", label: "Lunch", time: "11:20 - 12:20", durationMinutes: 60 },
-  { type: "period", label: "Period 5", time: "12:20 - 13:10", periodIndex: 5, durationMinutes: 50 },
-  { type: "period", label: "Period 6", time: "13:10 - 14:00", periodIndex: 6, durationMinutes: 50 },
-  { type: "break", label: "Break", time: "14:00 - 14:10", durationMinutes: 10 },
-  { type: "period", label: "Period 7", time: "14:10 - 15:00", periodIndex: 7, durationMinutes: 50 },
-  { type: "period", label: "Period 8", time: "15:00 - 15:50", periodIndex: 8, durationMinutes: 50 },
+  { type: "period", label: "คาบ 1", shortLabel: "P1", time: "07:50–08:40", periodIndex: 1, durationMinutes: 50 },
+  { type: "period", label: "คาบ 2", shortLabel: "P2", time: "08:40–09:30", periodIndex: 2, durationMinutes: 50 },
+  { type: "break", label: "พัก", shortLabel: "Break", time: "09:30–09:40", durationMinutes: 10 },
+  { type: "period", label: "คาบ 3", shortLabel: "P3", time: "09:40–10:30", periodIndex: 3, durationMinutes: 50 },
+  { type: "period", label: "คาบ 4", shortLabel: "P4", time: "10:30–11:20", periodIndex: 4, durationMinutes: 50 },
+  { type: "break", label: "พักเที่ยง", shortLabel: "Lunch", time: "11:20–12:20", durationMinutes: 60 },
+  { type: "period", label: "คาบ 5", shortLabel: "P5", time: "12:20–13:10", periodIndex: 5, durationMinutes: 50 },
+  { type: "period", label: "คาบ 6", shortLabel: "P6", time: "13:10–14:00", periodIndex: 6, durationMinutes: 50 },
+  { type: "break", label: "พัก", shortLabel: "Break", time: "14:00–14:10", durationMinutes: 10 },
+  { type: "period", label: "คาบ 7", shortLabel: "P7", time: "14:10–15:00", periodIndex: 7, durationMinutes: 50 },
+  { type: "period", label: "คาบ 8", shortLabel: "P8", time: "15:00–15:50", periodIndex: 8, durationMinutes: 50 },
 ];
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const THAI_DAYS = ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์"];
 const THAI_MONTH_SHORT = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
-  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
 ];
 
 export interface WeekDayInfo {
@@ -73,7 +74,7 @@ interface TimetableProps {
 
 function getDefaultWeekDays(): WeekDayInfo[] {
   const d = new Date();
-  const dow = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  const dow = d.getDay();
   const diffToMonday = dow === 0 ? -6 : 1 - dow;
   const monday = new Date(d);
   monday.setDate(d.getDate() + diffToMonday);
@@ -96,7 +97,6 @@ function getDefaultWeekDays(): WeekDayInfo[] {
 export default function Timetable({
   roomId = "67",
   weekDays,
-  weekLabel,
   calendarStartKey,
   calendarEndKey,
 }: TimetableProps) {
@@ -134,7 +134,6 @@ export default function Timetable({
     fetchCalendarProps();
   }, [calendarStartKey, calendarEndKey]);
 
-  // Active days for this week (default to current week if none provided)
   const activeWeekDays = useMemo(() => {
     return weekDays && weekDays.length === 5 ? weekDays : getDefaultWeekDays();
   }, [weekDays]);
@@ -144,7 +143,6 @@ export default function Timetable({
     return formatDateKey(today.getFullYear(), today.getMonth() + 1, today.getDate());
   }, []);
 
-  // Subscribe to shared attendance state
   useEffect(() => {
     setAttendanceMap(getAttendanceMap());
     const unsub = subscribeToAttendance(() => {
@@ -153,7 +151,6 @@ export default function Timetable({
     return () => unsub();
   }, []);
 
-  // Fetch timetable classes for the room
   useEffect(() => {
     async function fetchTimetable() {
       setLoading(true);
@@ -196,33 +193,28 @@ export default function Timetable({
     fetchTimetable();
   }, [roomId]);
 
-  // Toggle period attendance for specific date
   const togglePeriod = (dateKey: string, periodIndex: number) => {
-    // Only allow interacting within [calStart, calEnd] and not in the future
     if (calStart && dateKey < calStart) return;
     if (calEnd && dateKey > calEnd) return;
     if (dateKey > todayKey) return;
 
     const pKey = getPeriodKey(dateKey, periodIndex);
 
-    // Current state check
     let currentAttended = false;
     if (attendanceMap[pKey] !== undefined) {
       currentAttended = attendanceMap[pKey];
     } else if (attendanceMap[dateKey] !== undefined) {
       currentAttended = attendanceMap[dateKey];
     } else {
-      // Default for past/today is absent (false), for future is false/neutral
       currentAttended = false;
     }
 
     const nextAttended = !currentAttended;
     const nextMap = { ...attendanceMap, [pKey]: nextAttended };
 
-    // Also update day-level key if needed so it stays aligned
     setAttendanceMap(nextMap);
     saveAttendanceMap(nextMap);
-    
+
     try {
       const stored = localStorage.getItem("userData");
       const username = stored ? JSON.parse(stored)?.username : null;
@@ -234,7 +226,6 @@ export default function Timetable({
     }
   };
 
-  // Quick action: set all periods of a day to attended or absent
   const setAllDayPeriods = (dayInfo: WeekDayInfo, attended: boolean) => {
     if (calStart && dayInfo.dateKey < calStart) return;
     if (calEnd && dayInfo.dateKey > calEnd) return;
@@ -253,7 +244,7 @@ export default function Timetable({
 
     setAttendanceMap(nextMap);
     saveAttendanceMap(nextMap);
-    
+
     try {
       const stored = localStorage.getItem("userData");
       const username = stored ? JSON.parse(stored)?.username : null;
@@ -267,275 +258,274 @@ export default function Timetable({
 
   if (loading) {
     return (
-      <div className="text-slate-500 font-medium py-8 flex items-center justify-center gap-2">
-        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-pink-500" />
-        กำลังโหลดตารางเรียนห้อง {roomId}...
+      <div className="py-12 flex flex-col items-center justify-center gap-3 text-sm text-foreground-subtle">
+        <div className="h-6 w-6 rounded-full border-2 border-brand-200 border-t-brand-500 animate-spin" />
+        <span>กำลังโหลดตารางเรียนห้อง {roomId}...</span>
       </div>
     );
   }
 
   return (
     <div className="w-full flex flex-col gap-3">
-      {/* Week Header info */}
-      {weekLabel && (
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
-            <FaCalendarAlt className="text-pink-500" />
-            <span>{weekLabel}</span>
-          </div>
-          <div className="text-xs text-slate-400">
-            คลิกที่คาบเรียนเพื่อบันทึกสถานะ (มา / ขาด)
-          </div>
-        </div>
-      )}
-
-      {/* Scrollable Container for Timetable Grid */}
-      <div className="w-full max-w-7xl mx-auto overflow-x-auto no-scrollbar">
+      <div className="w-full overflow-x-auto pb-1">
         <div
-          className="grid gap-1.5 p-1 w-fit mx-auto"
+          className="grid gap-1.5 min-w-[980px]"
           style={{
-            gridTemplateColumns: "115px 110px 120px 80px 110px 110px 80px 110px 110px 80px 110px 110px",
+            gridTemplateColumns:
+              "114px minmax(92px,1fr) minmax(92px,1fr) 44px minmax(92px,1fr) minmax(92px,1fr) 52px minmax(92px,1fr) minmax(92px,1fr) 44px minmax(92px,1fr) minmax(92px,1fr)",
           }}
         >
-          {/* Header Row */}
-          {/* Day / Time Corner Header */}
-          <div className="bg-slate-100/90 text-slate-700 font-bold rounded-xl p-2 text-xs flex items-center justify-center shadow-2xs">
-            วัน / เวลา
+          {/* Corner Header */}
+          <div className="bg-surface text-foreground-subtle font-semibold rounded-xl p-2.5 text-[11px] border border-border flex items-center justify-center">
+            วัน / คาบ
           </div>
 
           {/* Column Headers */}
           {COLUMNS.map((col, idx) => (
             <div
               key={idx}
-              className={`p-2 rounded-xl text-xs font-semibold flex flex-col justify-center items-center text-center shadow-2xs ${col.type === "break" ? "text-slate-500 bg-slate-100/60" : "text-slate-700 bg-slate-100/90"
-                }`}
+              title={col.time}
+              className={`px-1.5 py-2 rounded-xl text-center flex flex-col justify-center items-center border ${
+                col.type === "break"
+                  ? "bg-surface-subtle/60 border-border/60 text-foreground-subtle"
+                  : "bg-surface border-border text-foreground"
+              }`}
             >
-              <div>{col.label}</div>
-              <div className="text-[9px] font-normal text-slate-400 mt-0.5">
-                {col.time}
-              </div>
+              <span className="text-xs font-bold leading-tight whitespace-nowrap">
+                {col.label}
+              </span>
+              <span className="text-[10px] font-mono text-foreground-subtle mt-0.5 tabular-nums whitespace-nowrap">
+                {col.type === "break" ? `${col.durationMinutes}m` : col.time}
+              </span>
             </div>
           ))}
 
           {/* Grid Body */}
           {activeWeekDays.map((dayInfo, dayIdx) => {
             const dayName = DAYS[dayInfo.dayOfWeek - 1];
+            const thaiDayName = THAI_DAYS[dayInfo.dayOfWeek - 1];
             const isTodayRow = dayInfo.dateKey === todayKey;
             const isWithinRange =
               (!calStart || dayInfo.dateKey >= calStart) &&
               (!calEnd || dayInfo.dateKey <= calEnd);
             const isFutureRow = dayInfo.dateKey > todayKey || !isWithinRange;
 
-            // Calculate scheduled period indexes for this day
             const dayPeriods = timetableData[dayName]
               ? Object.keys(timetableData[dayName]).map((p) => parseInt(p, 10))
               : [];
 
-            // Determine day attendance status (Green = All attended, Yellow = Partial, Red = All absent)
-            let dayCellBgClass = "bg-slate-100/90 text-slate-700";
+            let daySurfaceClass = "bg-surface border-border text-foreground";
+            let statusBadgeClass = "bg-surface-subtle text-foreground-subtle";
             let dayStatusLabel: string | null = null;
 
             if (isFutureRow) {
-              dayCellBgClass = "bg-slate-100/80 text-slate-500 border border-slate-200/50";
+              daySurfaceClass = "bg-surface-subtle/60 border-border/70 text-foreground-subtle";
+              statusBadgeClass = "bg-surface text-foreground-subtle border border-border";
               dayStatusLabel = "ยังไม่ถึง";
             } else if (dayPeriods.length === 0) {
-              // Free day with no classes scheduled
-              dayCellBgClass = "bg-slate-100/90 text-slate-600";
+              daySurfaceClass = "bg-surface border-border text-foreground-muted";
+              statusBadgeClass = "bg-surface-subtle text-foreground-subtle";
               dayStatusLabel = "ไม่มีเรียน";
             } else {
-              // Count how many periods are attended
               let attendedCount = 0;
               for (const p of dayPeriods) {
                 const pKey = getPeriodKey(dayInfo.dateKey, p);
                 if (attendanceMap[pKey] === true) {
                   attendedCount++;
-                } else if (attendanceMap[pKey] === undefined && attendanceMap[dayInfo.dateKey] === true) {
+                } else if (
+                  attendanceMap[pKey] === undefined &&
+                  attendanceMap[dayInfo.dateKey] === true
+                ) {
                   attendedCount++;
                 }
               }
 
               if (attendedCount === dayPeriods.length) {
-                // All periods attended -> GREEN
-                dayCellBgClass = "bg-emerald-400 text-white shadow-xs";
-                dayStatusLabel = "มา (ครบ)";
+                daySurfaceClass = "bg-emerald-50 border-emerald-200 text-emerald-950";
+                statusBadgeClass = "bg-emerald-500 text-white";
+                dayStatusLabel = "มาครบ";
               } else if (attendedCount === 0) {
-                // All periods absent -> RED
-                dayCellBgClass = "bg-rose-400 text-white shadow-xs";
-                dayStatusLabel = "ขาด";
+                daySurfaceClass = "bg-rose-50 border-rose-200 text-rose-950";
+                statusBadgeClass = "bg-rose-500 text-white";
+                dayStatusLabel = "ขาดทั้งวัน";
               } else {
-                // Some periods attended, some absent -> YELLOW
-                dayCellBgClass = "bg-amber-400 text-white shadow-xs";
-                dayStatusLabel = "เข้าไม่ครบ";
+                daySurfaceClass = "bg-amber-50 border-amber-200 text-amber-950";
+                statusBadgeClass = "bg-amber-500 text-white";
+                dayStatusLabel = `มา ${attendedCount}/${dayPeriods.length}`;
               }
             }
 
             const todayRowRing = isTodayRow
-              ? "ring-3 ring-pink-500 ring-offset-2 ring-offset-white shadow-md z-10"
+              ? "ring-2 ring-brand-500 ring-offset-1 ring-offset-background z-10"
               : "";
 
             return (
               <React.Fragment key={dayInfo.dateKey}>
-                {/* Day Label Cell with exact date, color state (เขียว/แดง/เหลือง) & quick toggle buttons */}
+                {/* Day Header Cell */}
                 <div
-                  className={`p-2 font-bold text-xs rounded-xl flex flex-col items-center justify-between text-center transition-all shadow-2xs gap-1.5 ${dayCellBgClass} ${todayRowRing}`}
+                  className={`p-2.5 rounded-xl border flex flex-col justify-between gap-2 transition-colors ${daySurfaceClass} ${todayRowRing}`}
                 >
-                  <div className="flex flex-col items-center w-full">
-                    <span className="text-[12px] leading-tight font-extrabold">{dayName}</span>
-                    <span className="text-[10px] font-medium opacity-90">
-                      {dayInfo.day} {THAI_MONTH_SHORT[dayInfo.month - 1]}
-                    </span>
-
-                    {/* Status Badge */}
-                    <div className="flex items-center gap-1 mt-1 flex-wrap justify-center">
+                  <div className="flex flex-col items-start gap-1">
+                    <div className="flex items-center justify-between w-full gap-1">
+                      <span className="text-xs font-bold leading-tight">
+                        {thaiDayName}
+                      </span>
                       {isTodayRow && (
-                        <span className="text-[8px] bg-pink-600 text-white font-extrabold px-1.5 py-0.2 rounded-full leading-tight shadow-xs">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-brand-500 text-white leading-none">
                           วันนี้
                         </span>
                       )}
-                      {dayStatusLabel && (
-                        <span className={`text-[8px] font-bold px-1.5 py-0.2 rounded-full leading-tight ${
-                          dayPeriods.length > 0 ? "bg-black/15 text-white" : "bg-slate-200 text-slate-600"
-                        }`}>
-                          {dayStatusLabel}
-                        </span>
-                      )}
                     </div>
+                    <span className="text-[11px] font-medium opacity-75 tabular-nums leading-none">
+                      {dayInfo.day} {THAI_MONTH_SHORT[dayInfo.month - 1]}
+                    </span>
+                    {dayStatusLabel && (
+                      <span
+                        className={`mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded leading-none tabular-nums ${statusBadgeClass}`}
+                      >
+                        {dayStatusLabel}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Quick toggle all periods for this day */}
                   {!isFutureRow && dayPeriods.length > 0 && (
-                    <div className="flex items-center gap-1 mt-0.5 w-full justify-center">
+                    <div className="grid grid-cols-2 gap-1 w-full pt-1 border-t border-current/10">
                       <button
                         type="button"
                         onClick={() => setAllDayPeriods(dayInfo, true)}
-                        className="px-2 py-0.5 rounded-lg text-[9px] font-bold flex items-center gap-0.5 cursor-pointer transition active:scale-95 bg-white/20 hover:bg-white/30 text-white backdrop-blur-xs border border-white/20 shadow-2xs"
+                        className="py-1 rounded-md text-[10px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors bg-surface/90 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200"
                         title="เช็กมาเรียนทุกคาบในวันนี้"
                       >
-                        <FaCheck size={7} /> มา
+                        <FaCheck size={8} /> มา
                       </button>
                       <button
                         type="button"
                         onClick={() => setAllDayPeriods(dayInfo, false)}
-                        className="px-2 py-0.5 rounded-lg text-[9px] font-bold flex items-center gap-0.5 cursor-pointer transition active:scale-95 bg-black/15 hover:bg-black/25 text-white border border-black/10 shadow-2xs"
+                        className="py-1 rounded-md text-[10px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors bg-surface/90 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200"
                         title="เช็กขาดเรียนทุกคาบในวันนี้"
                       >
-                        <FaTimes size={7} /> ขาด
+                        <FaTimes size={8} /> ขาด
                       </button>
                     </div>
                   )}
                 </div>
 
-                {/* Period & Break cells */}
+                {/* Period & Break Cells */}
                 {COLUMNS.map((col, colIdx) => {
                   if (col.type === "break") {
                     if (dayIdx !== 0) return null;
                     return (
                       <div
                         key={`break-${colIdx}`}
-                        className="bg-slate-100/60 text-center flex flex-col items-center justify-center p-1.5 rounded-xl border border-slate-200/50"
+                        className="bg-surface-subtle/60 border border-dashed border-border rounded-xl flex flex-col items-center justify-center p-1 text-center"
                         style={{ gridRow: `span ${activeWeekDays.length}` }}
                       >
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <span className="text-[10px] font-bold text-foreground-subtle [writing-mode:vertical-rl] rotate-180 tracking-wider">
                           {col.label}
                         </span>
-                        <span className="text-[9px] text-slate-400 mt-0.5 block font-mono">
+                        <span className="text-[9px] font-mono text-foreground-subtle/75 mt-2 tabular-nums">
                           {col.durationMinutes}m
                         </span>
                       </div>
                     );
-                  } else {
-                    const classInfo = timetableData[dayName]?.[col.periodIndex!];
-                    if (classInfo) {
-                      const pKey = getPeriodKey(dayInfo.dateKey, col.periodIndex!);
-
-                      // Determine attendance state for this period on this specific date
-                      let isAttended = false;
-                      let isDecided = false;
-
-                      if (!isWithinRange) {
-                        isAttended = false;
-                        isDecided = false;
-                      } else if (attendanceMap[pKey] !== undefined) {
-                        isAttended = attendanceMap[pKey];
-                        isDecided = true;
-                      } else if (attendanceMap[dayInfo.dateKey] !== undefined) {
-                        isAttended = attendanceMap[dayInfo.dateKey];
-                        isDecided = true;
-                      } else {
-                        // Past / Today date default is ABSENT (ขาด) as requested!
-                        if (!isFutureRow) {
-                          isAttended = false;
-                          isDecided = true;
-                        } else {
-                          isAttended = false;
-                          isDecided = false; // future neutral
-                        }
-                      }
-
-                      // Cell background styling
-                      let cellBgClass: string;
-                      if (!isWithinRange) {
-                        cellBgClass = "bg-slate-100/80 text-slate-400 border border-slate-200/50 cursor-not-allowed";
-                      } else if (isFutureRow && !isDecided) {
-                        cellBgClass = "bg-slate-100/80 text-slate-400 border border-slate-200/50 hover:bg-slate-200/70 cursor-pointer";
-                      } else if (isAttended) {
-                        cellBgClass = "bg-emerald-400 hover:bg-emerald-500 text-white font-medium shadow-xs cursor-pointer";
-                      } else {
-                        // Absent (default for past/today or explicitly marked)
-                        cellBgClass = "bg-rose-400 hover:bg-rose-500 text-white font-medium shadow-xs cursor-pointer";
-                      }
-
-                      const todayPeriodBorder = isTodayRow ? "ring-1 ring-pink-300" : "";
-
-                      return (
-                        <div
-                          key={`period-${dayInfo.dateKey}-${colIdx}`}
-                          onClick={() => isWithinRange && togglePeriod(dayInfo.dateKey, col.periodIndex!)}
-                          className={`p-2 text-[11px] rounded-xl flex flex-col justify-between gap-0.5 transition-all duration-150 leading-tight select-none ${cellBgClass} ${todayPeriodBorder} ${
-                            isWithinRange ? "hover:brightness-105 active:scale-[0.98]" : ""
-                          } min-h-[64px]`}
-                          title={
-                            !isWithinRange
-                              ? "อยู่นอกช่วงเวลาภาคเรียน"
-                              : isFutureRow && !isDecided
-                                ? "วันที่ยังมาไม่ถึง (คลิกเพื่อบันทึกล่วงหน้า)"
-                                : isAttended
-                                  ? "มาเรียน (คลิกเพื่อเปลี่ยนเป็นขาด)"
-                                  : "ขาดเรียน (คลิกเพื่อเปลี่ยนเป็นมา)"
-                          }
-                        >
-                          <div>
-                            <span className="font-semibold leading-tight line-clamp-2 block">
-                              {classInfo.subject}
-                            </span>
-                            {classInfo.id && (
-                              <span className="text-[10px] opacity-90 block font-medium mt-0.5">
-                                {classInfo.id}
-                              </span>
-                            )}
-                            {classInfo.teacher && (
-                              <span className="text-[9px] opacity-75 italic font-normal line-clamp-1">
-                                {classInfo.teacher}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="text-[8px] font-bold self-end px-1.5 py-0.2 rounded bg-black/15 uppercase tracking-wider">
-                            {isFutureRow && !isDecided ? "ยังไม่ถึง" : isAttended ? "มา" : "ขาด"}
-                          </div>
-                        </div>
-                      );
-                    } else {
-                      return (
-                        <div
-                          key={`period-${dayInfo.dateKey}-${colIdx}`}
-                          className="p-2 text-[10px] bg-slate-50/50 text-slate-300 italic rounded-xl flex items-center justify-center hover:bg-slate-100/50 transition-colors duration-150 min-h-[64px]"
-                        >
-                          Free
-                        </div>
-                      );
-                    }
                   }
+
+                  const classInfo = timetableData[dayName]?.[col.periodIndex!];
+                  if (!classInfo) {
+                    return (
+                      <div
+                        key={`period-${dayInfo.dateKey}-${colIdx}`}
+                        className="p-2 text-[11px] bg-surface/50 text-foreground-subtle/50 rounded-xl border border-dashed border-border/70 flex items-center justify-center min-h-[78px]"
+                      >
+                        คาบว่าง
+                      </div>
+                    );
+                  }
+
+                  const pKey = getPeriodKey(dayInfo.dateKey, col.periodIndex!);
+
+                  let isAttended = false;
+                  let isDecided = false;
+
+                  if (!isWithinRange) {
+                    isAttended = false;
+                    isDecided = false;
+                  } else if (attendanceMap[pKey] !== undefined) {
+                    isAttended = attendanceMap[pKey];
+                    isDecided = true;
+                  } else if (attendanceMap[dayInfo.dateKey] !== undefined) {
+                    isAttended = attendanceMap[dayInfo.dateKey];
+                    isDecided = true;
+                  } else if (!isFutureRow) {
+                    isAttended = false;
+                    isDecided = true;
+                  }
+
+                  const canToggle = isWithinRange && !isFutureRow;
+
+                  let cellClass: string;
+                  let badgeClass: string;
+                  let badgeLabel: string;
+
+                  if (!isWithinRange || (isFutureRow && !isDecided)) {
+                    cellClass =
+                      "bg-surface-subtle/70 border-border text-foreground-subtle cursor-default";
+                    badgeClass = "bg-surface text-foreground-subtle border border-border";
+                    badgeLabel = !isWithinRange ? "นอกเทอม" : "ยังไม่ถึง";
+                  } else if (isAttended) {
+                    cellClass =
+                      "bg-emerald-50 hover:bg-emerald-100/90 border-emerald-200 text-emerald-950 cursor-pointer active:scale-[0.98]";
+                    badgeClass = "bg-emerald-600 text-white";
+                    badgeLabel = "มา";
+                  } else {
+                    cellClass =
+                      "bg-rose-50 hover:bg-rose-100/90 border-rose-200 text-rose-950 cursor-pointer active:scale-[0.98]";
+                    badgeClass = "bg-rose-600 text-white";
+                    badgeLabel = "ขาด";
+                  }
+
+                  return (
+                    <button
+                      type="button"
+                      key={`period-${dayInfo.dateKey}-${colIdx}`}
+                      disabled={!canToggle}
+                      onClick={() => canToggle && togglePeriod(dayInfo.dateKey, col.periodIndex!)}
+                      className={`p-2.5 text-left rounded-xl border flex flex-col justify-between gap-2 transition-all min-h-[78px] ${cellClass} ${
+                        isTodayRow ? "ring-1 ring-brand-300/70" : ""
+                      }`}
+                      title={
+                        !isWithinRange
+                          ? "อยู่นอกช่วงเวลาภาคเรียน"
+                          : isFutureRow
+                            ? "วันที่ยังมาไม่ถึง"
+                            : isAttended
+                              ? "มาเรียน (คลิกเพื่อเปลี่ยนเป็นขาด)"
+                              : "ขาดเรียน (คลิกเพื่อเปลี่ยนเป็นมา)"
+                      }
+                    >
+                      <div className="space-y-0.5 w-full">
+                        <span className="text-xs font-bold leading-snug line-clamp-2 block">
+                          {classInfo.subject}
+                        </span>
+                        {classInfo.id && (
+                          <span className="text-[10px] font-mono opacity-75 block">
+                            {classInfo.id}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 w-full">
+                        <span className="text-[10px] opacity-70 truncate max-w-[68%]">
+                          {classInfo.teacher || ""}
+                        </span>
+                        <span
+                          className={`shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded leading-none ${badgeClass}`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
+                    </button>
+                  );
                 })}
               </React.Fragment>
             );

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { FaAngleLeft, FaAngleRight, FaCalendarDay } from "react-icons/fa";
 import { singletonFirestorePublic } from "@/lib/client/singleton/client.firebasePublic";
 import { doc, getDoc, collection, getDocs } from "firebase/firestore";
@@ -26,7 +27,7 @@ const MONTH_NAMES = [
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const THAI_MONTH_SHORT = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
-  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
 ];
 
 export type Day = {
@@ -89,15 +90,20 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
     return formatDateKey(currentYear, currentMonth, currentDayNum);
   }, [currentYear, currentMonth, currentDayNum]);
 
-  // 1. Lock body scroll when modal is open
+  // 1. Lock body scroll and listen for Escape when modal is open
   useEffect(() => {
-    if (isModalOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
+    if (!isModalOpen) {
       document.body.style.overflow = "";
+      return;
     }
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsModalOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = "";
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isModalOpen]);
 
@@ -279,6 +285,12 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
     return () => observers.forEach((obs) => obs.disconnect());
   }, [allMonths]);
 
+  const activeMonthIndex = useMemo(() => {
+    return allMonths.findIndex(
+      (m) => m.year === nowMonth.year && m.month === nowMonth.month
+    );
+  }, [allMonths, nowMonth]);
+
   // Carousel scroll helpers
   const scroll = (dir: number) => {
     if (!scrollRef.current) return;
@@ -303,7 +315,6 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
 
   // Open weekly isolated timetable modal
   const handleViewWeek = (weekCells: CalendarCell[]) => {
-    // School days are Monday (idx 1) to Friday (idx 5)
     const schoolDays: WeekDayInfo[] = weekCells.slice(1, 6).map((c) => ({
       year: c.year,
       month: c.month,
@@ -314,7 +325,7 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
 
     const firstDay = schoolDays[0];
     const lastDay = schoolDays[schoolDays.length - 1];
-    const weekLabel = `สัปดาห์ที่ ${firstDay.day} ${THAI_MONTH_SHORT[firstDay.month - 1]} - ${lastDay.day} ${THAI_MONTH_SHORT[lastDay.month - 1]} ${lastDay.year}`;
+    const weekLabel = `สัปดาห์ที่ ${firstDay.day} ${THAI_MONTH_SHORT[firstDay.month - 1]} – ${lastDay.day} ${THAI_MONTH_SHORT[lastDay.month - 1]} ${lastDay.year}`;
 
     setSelectedWeek({
       label: weekLabel,
@@ -324,17 +335,12 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
   };
 
   // Click on a past/today school day: only 2 states (มา <-> ขาด)
-  // Only allow interacting within [calendarStartKey, calendarEndKey]
   const handleDayClick = (cell: CalendarCell) => {
-    // Cannot interact outside calendar range
     if (calendarStartKey && cell.dateKey < calendarStartKey) return;
     if (calendarEndKey && cell.dateKey > calendarEndKey) return;
-
-    // Future dates cannot be toggled into attendance
     if (cell.dateKey > todayKey) return;
-
-    // Weekends and day-offs are non-school days
     if (cell.dayOfWeek === 0 || cell.dayOfWeek === 6) return;
+
     const monthKey = `${cell.year}-${String(cell.month).padStart(2, "0")}`;
     if (dayOffCache[monthKey]?.[cell.day - 1]) return;
 
@@ -350,11 +356,9 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
       calendarEndKey
     );
 
-    // Only 2 states: If currently attended -> switch to absent. If absent or partial -> switch to attended.
     const willBeAttended = currentStatus !== "attended";
 
     const nextMap = { ...attendanceMap, [cell.dateKey]: willBeAttended };
-    // Also toggle all scheduled periods of this day so they stay in sync
     scheduled.forEach((p) => {
       const pKey = getPeriodKey(cell.dateKey, p);
       nextMap[pKey] = willBeAttended;
@@ -374,373 +378,442 @@ export default function Calendar({ roomId = "67" }: CalendarProps) {
     }
   };
 
+  const canScrollPrev = activeMonthIndex > 0;
+  const canScrollNext =
+    activeMonthIndex !== -1 && activeMonthIndex < allMonths.length - 1;
+
   return (
-    <div className="max-w-xl mx-auto relative flex flex-col items-center justify-center">
-      {/* Top Toolbar */}
-      <div className="w-full flex justify-between items-center mb-3 px-1">
-        <button
-          type="button"
-          onClick={scrollToCurrentMonth}
-          className="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 font-semibold text-xs border border-pink-200 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
-          title="เลื่อนไปยังเดือนปัจจุบัน"
-        >
-          <FaCalendarDay size={12} />
-          <span>เดือนปัจจุบัน</span>
-        </button>
-
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => scroll(-1)}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:cursor-pointer transition-all active:scale-95 shadow-xs"
-            title="เดือนก่อนหน้า"
-          >
-            <FaAngleLeft size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll(1)}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:cursor-pointer transition-all active:scale-95 shadow-xs"
-            title="เดือนถัดไป"
-          >
-            <FaAngleRight size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* Month Carousel */}
-      <div
-        ref={scrollRef}
-        className="flex w-xl gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar"
-      >
-        {allMonths.map((month, monthIdx) => {
-          const monthKey = `${month.year}-${String(month.month).padStart(2, "0")}`;
-          const isThisMonthCurrent =
-            month.year === currentYear && month.month === currentMonth;
-
-          const firstDow = new Date(month.year, month.month - 1, 1).getDay();
-          const daysInMonth = new Date(month.year, month.month, 0).getDate();
-          const daysInPrevMonth = new Date(
-            month.year,
-            month.month - 1,
-            0
-          ).getDate();
-
-          // Calculate all 42 cells with precise date coordinates
-          const cells: CalendarCell[] = Array.from({ length: 42 }).map((_, i) => {
-            const dateNum = i - firstDow + 1;
-            const dayOfWeek = i % 7;
-
-            if (dateNum < 1) {
-              const prevMonth = month.month === 1 ? 12 : month.month - 1;
-              const prevYear = month.month === 1 ? month.year - 1 : month.year;
-              const d = daysInPrevMonth + dateNum;
-              return {
-                dateNumber: d,
-                year: prevYear,
-                month: prevMonth,
-                day: d,
-                dateKey: formatDateKey(prevYear, prevMonth, d),
-                isInThisMonth: false,
-                dayOfWeek,
-              };
-            }
-            if (dateNum > daysInMonth) {
-              const nextMonth = month.month === 12 ? 1 : month.month + 1;
-              const nextYear = month.month === 12 ? month.year + 1 : month.year;
-              const d = dateNum - daysInMonth;
-              return {
-                dateNumber: d,
-                year: nextYear,
-                month: nextMonth,
-                day: d,
-                dateKey: formatDateKey(nextYear, nextMonth, d),
-                isInThisMonth: false,
-                dayOfWeek,
-              };
-            }
-            return {
-              dateNumber: dateNum,
-              year: month.year,
-              month: month.month,
-              day: dateNum,
-              dateKey: formatDateKey(month.year, month.month, dateNum),
-              isInThisMonth: true,
-              dayOfWeek,
-            };
-          });
-
-          return (
-            <div
-              key={monthIdx}
-              ref={(el) => {
-                monthRefs.current[monthIdx] = el;
-              }}
-              className="snap-start shrink-0 w-full min-w-xl snap-center bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs"
+    <div className="w-full flex flex-col gap-3">
+      {/* Calendar Surface Container */}
+      <div className="w-full bg-surface rounded-2xl border border-border shadow-[0_1px_4px_rgba(27,23,25,0.04)] overflow-hidden">
+        {/* Integrated Controls Header */}
+        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-border/80 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={scrollToCurrentMonth}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs border border-brand-200/80 transition-colors cursor-pointer active:scale-[0.98]"
+              title="เลื่อนไปยังเดือนปัจจุบัน"
             >
-              {/* Month & Year Title Header */}
-              <div className="flex mb-3 gap-2 items-baseline justify-between">
-                <div className="flex items-baseline gap-2">
-                  <div className="text-3xl font-extrabold text-slate-800 tracking-tight">
-                    {MONTH_NAMES[month.month - 1]}
-                  </div>
-                  <div className="text-lg font-medium text-slate-500">
-                    {month.year}
-                  </div>
-                </div>
+              <FaCalendarDay size={11} />
+              <span>เดือนปัจจุบัน</span>
+            </button>
+            {allMonths.length > 0 && activeMonthIndex !== -1 && (
+              <span className="hidden sm:inline-block text-[11px] font-mono text-foreground-subtle tabular-nums">
+                {activeMonthIndex + 1} / {allMonths.length}
+              </span>
+            )}
+          </div>
 
-                {isThisMonthCurrent && (
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-600 border border-pink-200">
-                    เดือนนี้
-                  </span>
-                )}
-              </div>
-
-              {/* Day Labels Header */}
-              <div className="grid grid-cols-8 gap-1 mb-2">
-                {DAY_LABELS.map((label, idx) => (
-                  <div
-                    key={idx}
-                    className={`py-1.5 rounded-lg text-center text-xs font-semibold ${label === "Sun"
-                        ? "text-red-500 bg-red-50/60"
-                        : label === "Sat"
-                          ? "text-violet-700 bg-violet-50/60"
-                          : "text-slate-600 bg-slate-100/70"
-                      }`}
-                  >
-                    {label}
-                  </div>
-                ))}
-                <div className="py-1.5 rounded-lg bg-pink-50 text-pink-500 font-semibold text-center text-xs flex items-center justify-center">
-                  Week
-                </div>
-              </div>
-
-              {/* Day Grid & Week Rows */}
-              <div className="grid grid-cols-8 grid-rows-6 gap-1">
-                {(() => {
-                  const weeks = Array.from({ length: 6 }).map((_, weekIdx) => {
-                    return cells.slice(weekIdx * 7, (weekIdx + 1) * 7);
-                  });
-
-                  return weeks.map((weekCells, weekIdx) => (
-                    <React.Fragment key={weekIdx}>
-                      {weekCells.map((cell, dayIdx) => {
-                        const globalIdx = weekIdx * 7 + dayIdx;
-                        const isSunday = cell.dayOfWeek === 0;
-                        const isSaturday = cell.dayOfWeek === 6;
-
-                        const isDayOff = !!dayOffCache[monthKey]?.[cell.day - 1];
-                        const scheduled = scheduledPeriodsByDay[cell.dayOfWeek] || [];
-
-                        const isWithinCalendar =
-                          (!calendarStartKey || cell.dateKey >= calendarStartKey) &&
-                          (!calendarEndKey || cell.dateKey <= calendarEndKey);
-
-                        // Compute state (future, attended, partial, absent, dayOff, weekend)
-                        const status: DayStatus = getDayAttendanceStatus(
-                          cell.dateKey,
-                          cell.dayOfWeek,
-                          scheduled,
-                          attendanceMap,
-                          isDayOff,
-                          todayKey,
-                          calendarStartKey,
-                          calendarEndKey
-                        );
-
-                        const isToday = cell.dateKey === todayKey;
-                        const isPastOrToday = cell.dateKey <= todayKey;
-                        const isSchoolDay = !isSunday && !isSaturday && !isDayOff;
-                        const isClickable = isSchoolDay && isPastOrToday && isWithinCalendar;
-
-                        // Visual styling based on status
-                        let cellClass: string;
-                        let statusText: string | null = null;
-
-                        if (!cell.isInThisMonth) {
-                          // Day belongs to neighboring month
-                          if (!isWithinCalendar || status === "future") {
-                            cellClass = `bg-slate-50/50 ${isSunday ? "text-red-200" : "text-slate-300"}`;
-                          } else if (status === "attended") {
-                            cellClass = "bg-emerald-300/60 text-white font-medium";
-                            statusText = "มา";
-                          } else if (status === "partial") {
-                            cellClass = "bg-amber-300/70 text-white font-medium";
-                            statusText = "ไม่ครบ";
-                          } else if (status === "absent") {
-                            cellClass = "bg-rose-300/60 text-white font-medium";
-                            statusText = "ขาด";
-                          } else {
-                            cellClass = `bg-slate-50/50 ${isSunday ? "text-red-200" : "text-slate-300"}`;
-                          }
-                        } else {
-                          // Day belongs to current month
-                          if (status === "dayOff") {
-                            cellClass = "bg-violet-100 text-violet-500/80";
-                            statusText = "หยุด";
-                          } else if (isSunday) {
-                            cellClass = "bg-slate-50 text-red-500";
-                          } else if (isSaturday) {
-                            cellClass = "bg-slate-50 text-violet-800";
-                          } else if (!isWithinCalendar || status === "future") {
-                            // วันที่ยังมาไม่ถึง หรืออยู่นอกช่วงเวลาภาคเรียน เป็นสีเทา
-                            cellClass = "bg-slate-100 text-slate-400 border border-slate-200/50";
-                          } else if (status === "attended") {
-                            // เข้าเรียนครบทุกคาบ (เขียว)
-                            cellClass = "bg-emerald-400 text-white font-semibold shadow-xs";
-                            statusText = "มา";
-                          } else if (status === "partial") {
-                            // เข้าไม่ครบทุกคาบ (เหลือง)
-                            cellClass = "bg-amber-400 text-white font-semibold shadow-xs";
-                            statusText = "ไม่ครบ";
-                          } else {
-                            // ขาดเรียน (สีแดง - Default ของวันที่ผ่านมาแล้ว)
-                            cellClass = "bg-rose-400 text-white font-semibold shadow-xs";
-                            statusText = "ขาด";
-                          }
-                        }
-
-                        // Highlight วันนี้
-                        const todayHighlightClass = isToday
-                          ? "ring-2 ring-pink-500 ring-offset-2 ring-offset-white shadow-sm z-10"
-                          : "";
-
-                        return (
-                          <div
-                            key={globalIdx}
-                            onClick={() => isClickable && handleDayClick(cell)}
-                            className={`h-12 px-1.5 py-1 rounded-xl flex flex-col justify-between text-xs transition-all ${cellClass} ${todayHighlightClass} ${
-                              isClickable ? "cursor-pointer select-none active:scale-95" : "cursor-default select-none"
-                            }`}
-                            title={
-                              isToday
-                                ? "วันนี้"
-                                : !isWithinCalendar
-                                  ? "อยู่นอกช่วงเวลาภาคเรียน"
-                                  : status === "future"
-                                    ? "วันที่ยังมาไม่ถึง"
-                                    : status === "attended"
-                                      ? "มาเรียน (คลิกเพื่อเปลี่ยนเป็นขาด)"
-                                      : status === "partial"
-                                        ? "เข้าเรียนไม่ครบ (คลิกเพื่อเปลี่ยนเป็นมา หรือกด View เพื่อดูรายคาบ)"
-                                        : status === "absent"
-                                          ? "ขาดเรียน (คลิกเพื่อเปลี่ยนเป็นมา)"
-                                          : undefined
-                            }
-                          >
-                            <div className="flex items-center justify-between w-full">
-                              <span
-                                className={`text-[12px] ${isToday ? "font-bold text-pink-600" : ""
-                                  }`}
-                              >
-                                {cell.dateNumber}
-                              </span>
-                              {isToday && (
-                                <span className="text-[8px] font-bold bg-pink-500 text-white px-1 py-0.2 rounded-sm shadow-2xs leading-tight">
-                                  วันนี้
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Status Tag */}
-                            {statusText && (
-                              <div className="text-[9px] font-bold leading-none self-end">
-                                <span>{statusText}</span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-
-                      {/* View Week Button (Isolated weekly timetable) */}
-                      <button
-                        type="button"
-                        onClick={() => handleViewWeek(weekCells)}
-                        className="h-12 flex items-center justify-center rounded-xl bg-pink-50/60 border border-pink-200/60 text-xs font-semibold text-pink-500 hover:text-pink-600 hover:bg-pink-100/70 cursor-pointer transition-all active:scale-95 shadow-2xs"
-                        title="ดูตารางเรียนประจำสัปดาห์นี้"
-                      >
-                        View
-                      </button>
-                    </React.Fragment>
-                  ));
-                })()}
-              </div>
-
-              {/* Legend Helper */}
-              <div className="flex items-center justify-center gap-3 mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full ring-2 ring-pink-500 bg-white" />
-                  <span>วันนี้</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                  <span>มาเรียน (ครบ)</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <span>เข้าไม่ครบ</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                  <span>ขาดเรียน (Default)</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-300" />
-                  <span>ยังไม่ถึง</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-violet-200" />
-                  <span>วันหยุด</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Timetable Modal Overlay */}
-      {isModalOpen && selectedWeek && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn"
-          onClick={() => setIsModalOpen(false)}
-        >
-          <div
-            className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-y-auto p-6 relative flex flex-col gap-4 border border-slate-100"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header / Title */}
-            <div className="flex justify-between items-center border-b border-slate-100 pb-4">
-              <div>
-                <h2 className="text-xl font-bold text-slate-800">
-                  ตารางเรียนห้อง {roomId}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {selectedWeek.label} • คลิกที่คาบเรียนเพื่อบันทึกสถานะ (มา / ขาด)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 transition-colors text-2xl font-bold leading-none p-2 rounded-xl hover:bg-slate-100 cursor-pointer"
-              >
-                &times;
-              </button>
-            </div>
-
-            {/* Timetable Content isolated for this specific week */}
-            <div className="py-2">
-              <Timetable
-                roomId={roomId}
-                weekDays={selectedWeek.days}
-                weekLabel={selectedWeek.label}
-                calendarStartKey={calendarStartKey}
-                calendarEndKey={calendarEndKey}
-              />
-            </div>
+          <div className="inline-flex items-center rounded-lg border border-border bg-surface-subtle/50 p-0.5">
+            <button
+              type="button"
+              onClick={() => scroll(-1)}
+              disabled={!canScrollPrev}
+              className="p-1.5 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              title="เดือนก่อนหน้า"
+              aria-label="เดือนก่อนหน้า"
+            >
+              <FaAngleLeft size={15} />
+            </button>
+            <div className="w-px h-4 bg-border mx-0.5" />
+            <button
+              type="button"
+              onClick={() => scroll(1)}
+              disabled={!canScrollNext}
+              className="p-1.5 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              title="เดือนถัดไป"
+              aria-label="เดือนถัดไป"
+            >
+              <FaAngleRight size={15} />
+            </button>
           </div>
         </div>
-      )}
+
+        {/* Loading skeleton while months fetch */}
+        {allMonths.length === 0 ? (
+          <div className="p-6 flex flex-col items-center justify-center min-h-[420px] text-foreground-subtle text-sm gap-3">
+            <div className="h-6 w-6 rounded-full border-2 border-brand-200 border-t-brand-500 animate-spin" />
+            <span>กำลังโหลดปฏิทินภาคเรียน...</span>
+          </div>
+        ) : (
+          /* Fluid Month Carousel */
+          <div
+            ref={scrollRef}
+            className="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar"
+          >
+            {allMonths.map((month, monthIdx) => {
+              const monthKey = `${month.year}-${String(month.month).padStart(2, "0")}`;
+              const isThisMonthCurrent =
+                month.year === currentYear && month.month === currentMonth;
+
+              const firstDow = new Date(month.year, month.month - 1, 1).getDay();
+              const daysInMonth = new Date(month.year, month.month, 0).getDate();
+              const daysInPrevMonth = new Date(
+                month.year,
+                month.month - 1,
+                0
+              ).getDate();
+
+              const cells: CalendarCell[] = Array.from({ length: 42 }).map((_, i) => {
+                const dateNum = i - firstDow + 1;
+                const dayOfWeek = i % 7;
+
+                if (dateNum < 1) {
+                  const prevMonth = month.month === 1 ? 12 : month.month - 1;
+                  const prevYear = month.month === 1 ? month.year - 1 : month.year;
+                  const d = daysInPrevMonth + dateNum;
+                  return {
+                    dateNumber: d,
+                    year: prevYear,
+                    month: prevMonth,
+                    day: d,
+                    dateKey: formatDateKey(prevYear, prevMonth, d),
+                    isInThisMonth: false,
+                    dayOfWeek,
+                  };
+                }
+                if (dateNum > daysInMonth) {
+                  const nextMonth = month.month === 12 ? 1 : month.month + 1;
+                  const nextYear = month.month === 12 ? month.year + 1 : month.year;
+                  const d = dateNum - daysInMonth;
+                  return {
+                    dateNumber: d,
+                    year: nextYear,
+                    month: nextMonth,
+                    day: d,
+                    dateKey: formatDateKey(nextYear, nextMonth, d),
+                    isInThisMonth: false,
+                    dayOfWeek,
+                  };
+                }
+                return {
+                  dateNumber: dateNum,
+                  year: month.year,
+                  month: month.month,
+                  day: dateNum,
+                  dateKey: formatDateKey(month.year, month.month, dateNum),
+                  isInThisMonth: true,
+                  dayOfWeek,
+                };
+              });
+
+              return (
+                <div
+                  key={monthIdx}
+                  ref={(el) => {
+                    monthRefs.current[monthIdx] = el;
+                  }}
+                  className="snap-center shrink-0 w-full p-4 sm:p-5"
+                >
+                  {/* Month & Year Title */}
+                  <div className="flex items-baseline justify-between mb-4">
+                    <div className="flex items-baseline gap-2.5">
+                      <h2 className="font-display text-2xl sm:text-[28px] font-extrabold text-foreground tracking-tight leading-none">
+                        {MONTH_NAMES[month.month - 1]}
+                      </h2>
+                      <span className="font-display text-base sm:text-lg font-medium text-foreground-subtle tabular-nums">
+                        {month.year}
+                      </span>
+                    </div>
+
+                    {isThisMonthCurrent && (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200/80">
+                        <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+                        เดือนนี้
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Day Labels Header */}
+                  <div className="grid grid-cols-8 gap-1 sm:gap-1.5 mb-2">
+                    {DAY_LABELS.map((label, idx) => (
+                      <div
+                        key={idx}
+                        className={`py-1.5 text-center text-[11px] font-semibold tracking-wide ${
+                          label === "Sun"
+                            ? "text-rose-600"
+                            : label === "Sat"
+                              ? "text-violet-600"
+                              : "text-foreground-subtle"
+                        }`}
+                      >
+                        {label}
+                      </div>
+                    ))}
+                    <div className="py-1.5 text-center text-[11px] font-semibold tracking-wide text-brand-600">
+                      รายคาบ
+                    </div>
+                  </div>
+
+                  {/* Day Grid & Week Action Column */}
+                  <div className="grid grid-cols-8 grid-rows-6 gap-1 sm:gap-1.5">
+                    {(() => {
+                      const weeks = Array.from({ length: 6 }).map((_, weekIdx) => {
+                        return cells.slice(weekIdx * 7, (weekIdx + 1) * 7);
+                      });
+
+                      return weeks.map((weekCells, weekIdx) => (
+                        <React.Fragment key={weekIdx}>
+                          {weekCells.map((cell, dayIdx) => {
+                            const globalIdx = weekIdx * 7 + dayIdx;
+                            const isSunday = cell.dayOfWeek === 0;
+                            const isSaturday = cell.dayOfWeek === 6;
+
+                            const cellMonthKey = `${cell.year}-${String(cell.month).padStart(2, "0")}`;
+                            const isDayOff =
+                              cell.isInThisMonth
+                                ? !!dayOffCache[monthKey]?.[cell.day - 1]
+                                : !!dayOffCache[cellMonthKey]?.[cell.day - 1];
+                            const scheduled = scheduledPeriodsByDay[cell.dayOfWeek] || [];
+
+                            const isWithinCalendar =
+                              (!calendarStartKey || cell.dateKey >= calendarStartKey) &&
+                              (!calendarEndKey || cell.dateKey <= calendarEndKey);
+
+                            const status: DayStatus = getDayAttendanceStatus(
+                              cell.dateKey,
+                              cell.dayOfWeek,
+                              scheduled,
+                              attendanceMap,
+                              isDayOff,
+                              todayKey,
+                              calendarStartKey,
+                              calendarEndKey
+                            );
+
+                            const isToday = cell.dateKey === todayKey;
+                            const isPastOrToday = cell.dateKey <= todayKey;
+                            const isSchoolDay = !isSunday && !isSaturday && !isDayOff;
+                            const isClickable = isSchoolDay && isPastOrToday && isWithinCalendar;
+
+                            let cellClass: string;
+                            let dotClass: string | null = null;
+                            let statusText: string | null = null;
+
+                            if (!cell.isInThisMonth) {
+                              if (!isWithinCalendar || status === "future") {
+                                cellClass = `bg-transparent ${isSunday ? "text-rose-300/70" : "text-foreground-subtle/45"}`;
+                              } else if (status === "attended") {
+                                cellClass = "bg-emerald-50/55 border border-emerald-200/50 text-emerald-800/70";
+                                dotClass = "bg-emerald-400";
+                                statusText = "มา";
+                              } else if (status === "partial") {
+                                cellClass = "bg-amber-50/55 border border-amber-200/50 text-amber-800/70";
+                                dotClass = "bg-amber-400";
+                                statusText = "ไม่ครบ";
+                              } else if (status === "absent") {
+                                cellClass = "bg-rose-50/55 border border-rose-200/50 text-rose-800/70";
+                                dotClass = "bg-rose-400";
+                                statusText = "ขาด";
+                              } else {
+                                cellClass = `bg-transparent ${isSunday ? "text-rose-300/70" : "text-foreground-subtle/45"}`;
+                              }
+                            } else {
+                              if (status === "dayOff") {
+                                cellClass = "bg-violet-50 border border-violet-200/80 text-violet-900";
+                                dotClass = "bg-violet-500";
+                                statusText = "หยุด";
+                              } else if (isSunday) {
+                                cellClass = "bg-surface-subtle/45 text-rose-500/85 border border-transparent";
+                              } else if (isSaturday) {
+                                cellClass = "bg-surface-subtle/45 text-violet-600/85 border border-transparent";
+                              } else if (!isWithinCalendar || status === "future") {
+                                cellClass = "bg-surface-subtle/75 text-foreground-subtle border border-border/60";
+                              } else if (status === "attended") {
+                                cellClass =
+                                  "bg-emerald-50 hover:bg-emerald-100/90 border border-emerald-200 text-emerald-950";
+                                dotClass = "bg-emerald-500";
+                                statusText = "มา";
+                              } else if (status === "partial") {
+                                cellClass =
+                                  "bg-amber-50 hover:bg-amber-100/90 border border-amber-200 text-amber-950";
+                                dotClass = "bg-amber-500";
+                                statusText = "ไม่ครบ";
+                              } else {
+                                cellClass =
+                                  "bg-rose-50 hover:bg-rose-100/90 border border-rose-200 text-rose-950";
+                                dotClass = "bg-rose-500";
+                                statusText = "ขาด";
+                              }
+                            }
+
+                            const todayHighlightClass = isToday
+                              ? "ring-2 ring-brand-500 ring-offset-1 ring-offset-surface z-10 shadow-xs"
+                              : "";
+
+                            return (
+                              <button
+                                type="button"
+                                key={globalIdx}
+                                disabled={!isClickable}
+                                onClick={() => isClickable && handleDayClick(cell)}
+                                className={`h-12 sm:h-13.5 px-1 sm:px-1.5 py-1 rounded-xl flex flex-col justify-between text-left transition-all tabular-nums ${cellClass} ${todayHighlightClass} ${
+                                  isClickable
+                                    ? "cursor-pointer select-none active:scale-[0.96]"
+                                    : "cursor-default select-none"
+                                }`}
+                                title={
+                                  isToday
+                                    ? "วันนี้"
+                                    : !isWithinCalendar
+                                      ? "อยู่นอกช่วงเวลาภาคเรียน"
+                                      : status === "future"
+                                        ? "วันที่ยังมาไม่ถึง"
+                                        : status === "attended"
+                                          ? "มาเรียน (คลิกเพื่อเปลี่ยนเป็นขาด)"
+                                          : status === "partial"
+                                            ? "เข้าเรียนไม่ครบ (คลิกเพื่อเปลี่ยนเป็นมา หรือกด ดู เพื่อดูรายคาบ)"
+                                            : status === "absent"
+                                              ? "ขาดเรียน (คลิกเพื่อเปลี่ยนเป็นมา)"
+                                              : undefined
+                                }
+                              >
+                                <div className="flex items-center justify-between w-full gap-0.5">
+                                  <span
+                                    className={`text-[11px] sm:text-xs font-semibold leading-none ${
+                                      isToday ? "font-extrabold text-brand-700" : ""
+                                    }`}
+                                  >
+                                    {cell.dateNumber}
+                                  </span>
+                                  {isToday ? (
+                                    <span className="hidden sm:inline-block text-[8px] font-bold bg-brand-500 text-white px-1 py-0.5 rounded leading-none">
+                                      วันนี้
+                                    </span>
+                                  ) : (
+                                    dotClass && (
+                                      <span
+                                        className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`}
+                                      />
+                                    )
+                                  )}
+                                </div>
+
+                                {statusText && (
+                                  <span className="text-[9px] sm:text-[10px] font-semibold leading-none self-end truncate max-w-full">
+                                    {statusText}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+
+                          {/* View Week Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleViewWeek(weekCells)}
+                            className="h-12 sm:h-13.5 flex flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-50/70 hover:bg-brand-100/80 border border-brand-200/70 text-[10px] sm:text-[11px] font-semibold text-brand-700 hover:text-brand-800 cursor-pointer transition-all active:scale-[0.96]"
+                            title="ดูตารางเรียนประจำสัปดาห์นี้"
+                          >
+                            <span>ดู</span>
+                          </button>
+                        </React.Fragment>
+                      ));
+                    })()}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Legend Footer */}
+        <div className="px-4 sm:px-5 py-3 bg-surface-subtle/50 border-t border-border/80 flex items-center justify-center sm:justify-between gap-x-4 gap-y-2 text-[11px] text-foreground-muted flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full ring-2 ring-brand-500 bg-surface" />
+            <span>วันนี้</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+            <span>มาเรียน</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+            <span>เข้าไม่ครบ</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+            <span>ขาดเรียน (ค่าเริ่มต้น)</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
+            <span>วันหยุด</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-border-strong" />
+            <span>ยังไม่ถึง</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Timetable Modal Overlay — portaled to document.body to escape sticky stacking context */}
+      {isModalOpen &&
+        selectedWeek &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`ตารางเรียนห้อง ${roomId}`}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-foreground/45 backdrop-blur-[3px] animate-modal-backdrop"
+            onClick={() => setIsModalOpen(false)}
+          >
+            <div
+              className="bg-surface rounded-2xl shadow-[0_24px_64px_rgba(27,23,25,0.22)] w-full max-w-[1260px] max-h-[90vh] overflow-hidden flex flex-col border border-border animate-modal-panel"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex justify-between items-center gap-4 px-5 sm:px-6 py-4 border-b border-border bg-surface">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
+                      ตารางเรียนห้อง {roomId}
+                    </h2>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200/80">
+                      {selectedWeek.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-foreground-muted mt-1">
+                    คลิกแต่ละคาบเรียนเพื่อสลับสถานะ มา / ขาด หรือใช้ปุ่มลัดด้านซ้ายเพื่อเช็กทั้งวัน
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  aria-label="ปิดหน้าต่าง"
+                  className="shrink-0 h-9 w-9 inline-flex items-center justify-center rounded-xl text-foreground-subtle hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                >
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-4 sm:p-5 overflow-y-auto bg-background/50">
+                <Timetable
+                  roomId={roomId}
+                  weekDays={selectedWeek.days}
+                  weekLabel={selectedWeek.label}
+                  calendarStartKey={calendarStartKey}
+                  calendarEndKey={calendarEndKey}
+                />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

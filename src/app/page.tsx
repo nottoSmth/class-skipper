@@ -57,21 +57,43 @@ export default function Home() {
   const isLoggedIn = loggedInUsername !== null;
 
   return (
-    <div className="min-h-screen bg-slate-50/40">
+    <div className="min-h-screen bg-background">
       <Header />
-      <main className="max-w-4xl mx-auto flex flex-col items-center justify-start pt-20 pb-20 px-4 gap-6">
-        {/* Room Selector */}
-        <BuildingRoomSelector
-          value={selectedRoom}
-          onChange={(newRoom) => setSelectedRoom(newRoom)}
-          disabled={isLoggedIn}
-        />
 
-        {/* Calendar with Highlighted Today and Auto-scroll to Current Month */}
-        <Calendar roomId={selectedRoom} />
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
+        {/* Workspace Masthead */}
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 mb-7 border-b border-border">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-600">
+              Triam Udom Suksa • ระบบติดตามเวลาเรียน 80%
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+              ปฏิทินเช็กชื่อและโควตาวันลา
+            </h1>
+            <p className="text-sm text-foreground-muted max-w-2xl">
+              คลิกวันที่ในปฏิทินเพื่อสลับสถานะ <span className="font-semibold text-emerald-700">มา</span> / <span className="font-semibold text-rose-600">ขาด</span> หรือกด <span className="font-semibold text-brand-600">ดูคาบ</span> เพื่อบันทึกรายวิชาอย่างละเอียด
+            </p>
+          </div>
 
-        {/* Absence Calculator & Quota Tracker */}
-        <AbsenceCalculator roomId={selectedRoom} />
+          <div className="w-full md:w-auto shrink-0">
+            <BuildingRoomSelector
+              value={selectedRoom}
+              onChange={(newRoom) => setSelectedRoom(newRoom)}
+              disabled={isLoggedIn}
+            />
+          </div>
+        </section>
+
+        {/* Primary Two-Column Workspace: Sticky Calendar + Live Quota Ledger */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
+          <div className="lg:col-span-6 xl:col-span-6 lg:sticky lg:top-22 min-w-0">
+            <Calendar roomId={selectedRoom} />
+          </div>
+
+          <div className="lg:col-span-6 xl:col-span-6 min-w-0">
+            <AbsenceCalculator roomId={selectedRoom} />
+          </div>
+        </div>
       </main>
     </div>
   );
