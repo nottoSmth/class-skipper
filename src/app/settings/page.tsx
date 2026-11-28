@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { Header } from "@/lib/client/components/Components";
+import Footer from "@/lib/client/components/Footer";
 
 export default function SettingsPage() {
   const [oldPassword, setOldPassword] = useState("");
@@ -74,10 +75,10 @@ export default function SettingsPage() {
   const inputBad = "border-rose-300 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
       <Header />
 
-      <main className="max-w-xl mx-auto pt-26 pb-20 px-4 sm:px-6 animate-fade-up">
+      <main className="flex-1 max-w-xl mx-auto w-full pt-26 pb-20 px-4 sm:px-6 animate-fade-up">
         <div className="mb-7 space-y-2">
           <Link
             href="/"
@@ -282,10 +283,9 @@ export default function SettingsPage() {
           </form>
         </section>
 
-        <p className="text-center text-xs text-foreground-subtle mt-8">
-          หากพบปัญหาติดต่อเจ้ปูน ห้อง 76 ตึกศิลปะ
-        </p>
       </main>
+
+      <Footer />
     </div>
   );
 }

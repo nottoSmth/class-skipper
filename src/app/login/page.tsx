@@ -11,6 +11,7 @@ import {
   FaSpinner,
 } from "react-icons/fa";
 import { Header } from "@/lib/client/components/Components";
+import Footer from "@/lib/client/components/Footer";
 import { logInToFirebase } from "@/lib/client/client.firebaseTokenFetcher";
 
 export default function AuthPage() {
@@ -240,6 +241,8 @@ export default function AuthPage() {
           </div>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

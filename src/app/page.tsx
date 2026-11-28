@@ -5,6 +5,7 @@ import BuildingRoomSelector from "@/lib/client/components/BuildingRoomSelector";
 import Calendar from "@/lib/client/components/Calendar";
 import AbsenceCalculator from "@/lib/client/components/AbsenceCalculator";
 import { Header } from "@/lib/client/components/Components";
+import Footer from "@/lib/client/components/Footer";
 import { doc, getDoc } from "firebase/firestore";
 import { singletonFirestore } from "@/lib/client/singleton/client.firebaseAuth";
 import { useFirebaseContext } from "@/lib/client/context/firebaseContext";
@@ -57,10 +58,10 @@ export default function Home() {
   const isLoggedIn = loggedInUsername !== null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
       <Header />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
         {/* Workspace Masthead */}
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 mb-7 border-b border-border">
           <div className="space-y-1.5">
@@ -95,6 +96,8 @@ export default function Home() {
           </div>
         </div>
       </main>
+
+      <Footer showLoginWarning />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import TimetableEditor from "./_components/TimetableEditor";
 import CalendarEditor from "./_components/CalendarEditor";
 import DayOffEditor from "./_components/DayOffEditor";
 import UserEditor from "./_components/UserEditor";
+import Footer from "@/lib/client/components/Footer";
 
 interface PageProps {
   searchParams: Promise<{ tab?: string }>;
@@ -80,7 +81,7 @@ export default async function AdminPage({ searchParams }: PageProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Top Admin Console Bar */}
       <header className="w-full bg-foreground text-white border-b border-white/10">
         <div className="h-[3px] w-full bg-brand-500" />
@@ -147,7 +148,7 @@ export default async function AdminPage({ searchParams }: PageProps) {
         </div>
       )}
 
-      <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6 animate-fade-up">
+      <main className="flex-1 max-w-7xl w-full mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6 animate-fade-up">
         {/* === Section: Calendar Dates (admin only) === */}
         {isAdmin && currentTab === "calendar" && (
           <section className="bg-surface rounded-2xl border border-border shadow-[0_1px_4px_rgba(27,23,25,0.04)] overflow-hidden">
@@ -250,6 +251,8 @@ export default async function AdminPage({ searchParams }: PageProps) {
           </section>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }
